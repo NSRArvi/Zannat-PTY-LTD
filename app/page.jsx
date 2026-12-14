@@ -1,25 +1,44 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
-import logo from "@/public/logo.png";
+import { AlertCircle, Lock, Mail } from "lucide-react";
+import AuthLayout from "@/components/auth/AuthLayout";
+import AuthInput from "@/components/auth/AuthInput";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setError("");
-    setIsLoading(true);
+    setFormError("");
+    const errors = {};
 
     const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedEmail) {
+      errors.email = "Please enter your email address.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = "Please enter a valid email address.";
+    }
+
+    if (!password) {
+      errors.password = "Please enter your password.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    setFieldErrors({});
+    setIsLoading(true);
 
     // Static login checks
     if (trimmedEmail === "admin@zannatptyltd.com" && password === "password") {
@@ -43,181 +62,110 @@ export default function LoginPage() {
       router.push("/dashboard?role=customer");
     } else {
       setIsLoading(false);
-      setError("Invalid email or password. Please check your credentials.");
+      setFormError("Incorrect email or password. Please try again.");
+      setFieldErrors({
+        password:
+          "Check your password — 2 attempts left before your account is locked.",
+      });
     }
-  };
-
-  const handleQuickFill = (type) => {
-    if (type === "admin") {
-      setEmail("admin@zannatptyltd.com");
-      setPassword("password");
-    } else {
-      setEmail("user@zannatptyltd.com");
-      setPassword("password");
-    }
-    setError("");
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f9fa] flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Logo */}
-        <div className="flex justify-center mb-6">
-          <Image
-            src={logo}
-            alt="Zannat Logo"
-            width={180}
-            height={60}
-            priority
-            style={{ width: "auto", height: "auto" }}
-            className="object-contain"
-          />
-        </div>
-
-        <h2 className="text-center text-2xl sm:text-3xl font-extrabold text-text-dark tracking-tight">
+    <AuthLayout>
+      <div className="mb-8">
+        <h2 className="text-2xl sm:text-3xl font-bold text-text-dark tracking-tight">
           Welcome back
         </h2>
-        <p className="mt-2 text-center text-sm text-text-primary">
-          Log in to your account to manage your loan scenarios and applications.
+        <p className="mt-1.5 text-sm text-text-primary">
+          Sign in to your Zannat broker portal to manage your scenarios.
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-10 shadow-sm border border-gray-200/80 rounded-2xl">
-          {error && (
-            <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs sm:text-sm font-medium flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-              {error}
-            </div>
-          )}
-
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            {/* Email Field */}
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-semibold text-text-dark mb-1.5"
-              >
-                Email address
-              </label>
-              <div className="relative rounded-xl shadow-2xs">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-text-primary">
-                  <Mail className="h-4 w-4" />
-                </div>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@zannatptyltd.com"
-                  className="block w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm text-text-dark placeholder:text-gray-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-                />
-              </div>
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-semibold text-text-dark mb-1.5"
-              >
-                Password
-              </label>
-              <div className="relative rounded-xl shadow-2xs">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-text-primary">
-                  <Lock className="h-4 w-4" />
-                </div>
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="block w-full pl-10 pr-10 py-3 bg-white border border-gray-200 rounded-xl text-sm text-text-dark placeholder:text-gray-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-text-primary hover:text-text-dark cursor-pointer"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Remember & Forgot */}
-            <div className="flex items-center justify-between text-xs sm:text-sm">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  defaultChecked
-                  className="w-4 h-4 rounded text-primary focus:ring-primary border-gray-300"
-                />
-                <span className="text-text-primary">Remember me</span>
-              </label>
-
-              <a
-                href="#"
-                className="font-semibold text-primary hover:text-blue-600 transition-colors"
-              >
-                Forgot password?
-              </a>
-            </div>
-
-            {/* Submit Button */}
-            <div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-[#4f6bf5] hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all disabled:opacity-70 cursor-pointer"
-              >
-                <span>{isLoading ? "Signing in..." : "Sign in to Dashboard"}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </form>
-
-          {/* Quick Demo Sign-in Helpers */}
-          <div className="mt-8 pt-6 border-t border-gray-100">
-            <p className="text-xs font-semibold text-text-primary uppercase tracking-wider mb-3 text-center flex items-center justify-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-primary" />
-              Quick Demo Access
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => handleQuickFill("admin")}
-                className="p-2.5 text-xs text-left bg-gray-50 hover:bg-gray-100 border border-gray-200/80 rounded-xl transition-colors cursor-pointer"
-              >
-                <span className="font-bold text-text-dark block">Admin / Broker</span>
-                <span className="text-[11px] text-text-primary block truncate">
-                  admin@zannatptyltd.com
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickFill("user")}
-                className="p-2.5 text-xs text-left bg-gray-50 hover:bg-gray-100 border border-gray-200/80 rounded-xl transition-colors cursor-pointer"
-              >
-                <span className="font-bold text-text-dark block">Customer</span>
-                <span className="text-[11px] text-text-primary block truncate">
-                  user@zannatptyltd.com
-                </span>
-              </button>
-            </div>
-          </div>
+      {formError && (
+        <div className="mb-5 p-3.5 rounded-xl bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] text-xs sm:text-sm font-medium flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{formError}</span>
         </div>
+      )}
+
+      <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+        <AuthInput
+          label="Email Address"
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          icon={Mail}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: "" }));
+            }
+          }}
+          placeholder="noor.washe@brokerco.com.au"
+          error={fieldErrors.email}
+        />
+
+        <AuthInput
+          label="Password"
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          icon={Lock}
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: "" }));
+            }
+          }}
+          placeholder="••••••••••••"
+          error={fieldErrors.password}
+        />
+
+        {/* Remember & Forgot */}
+        <div className="flex items-center justify-between text-xs sm:text-sm pt-0.5">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              defaultChecked
+              className="w-4 h-4 rounded text-primary accent-[#4f6bf5] focus:ring-primary border-gray-300 cursor-pointer"
+            />
+            <span className="text-text-dark font-medium">Remember me</span>
+          </label>
+
+          <Link
+            href="/forgot-password"
+            className="font-semibold text-primary hover:text-blue-600 transition-colors"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
+        {/* Submit Button */}
+        <div className="pt-1">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all disabled:opacity-70 cursor-pointer"
+          >
+            {isLoading ? "Signing in..." : "Sign In"}
+          </button>
+        </div>
+      </form>
+
+      {/* Join as a Broker */}
+      <div className="mt-7 pt-6 border-t border-gray-100 text-center text-sm text-text-primary">
+        New to Zannat?{" "}
+        <Link
+          href="/register"
+          className="font-semibold text-primary hover:underline"
+        >
+          Join as a Broker
+        </Link>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

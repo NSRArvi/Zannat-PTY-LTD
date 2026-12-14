@@ -8,14 +8,15 @@ export default function layout({ children }) {
   return (
     <section className="flex h-screen overflow-hidden bg-background">
       <div className="hidden lg:flex flex-col w-72 h-screen flex-shrink-0 border-r border-gray-100 bg-white">
-        <div className="py-5 flex justify-center items-center border-b border-gray-100">
+        <div className="h-20 px-6 flex justify-center items-center border-b border-gray-100">
           <Image
             src={logo}
             alt="Logo"
-            width={140}
-            height={45}
+            width={130}
+            height={40}
             priority
-            style={{ width: "auto", height: "auto" }}
+            style={{ height: "auto" }}
+            className="w-[130px] object-contain"
           />
         </div>
         <div className="flex-1 overflow-y-auto">

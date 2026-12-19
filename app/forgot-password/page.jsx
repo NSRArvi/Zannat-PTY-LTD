@@ -5,11 +5,15 @@ import Link from "next/link";
 import { ArrowLeft, Mail } from "lucide-react";
 import AuthLayout from "@/components/auth/AuthLayout";
 import AuthInput from "@/components/auth/AuthInput";
+import { forgotBrokerPassword } from "@/lib/api/brokerAuth";
+import { useToast } from "@/components/ui/ToastProvider";
 
 export default function ForgotPasswordPage() {
+  const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [isSent, setIsSent] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [countdown, setCountdown] = useState(45);
 
   useEffect(() => {
@@ -20,7 +24,7 @@ export default function ForgotPasswordPage() {
     return () => clearInterval(timer);
   }, [isSent, countdown]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed) {
@@ -32,8 +36,29 @@ export default function ForgotPasswordPage() {
       return;
     }
     setError("");
-    setCountdown(45);
-    setIsSent(true);
+    setIsLoading(true);
+    try {
+      await forgotBrokerPassword(trimmed);
+      toast.success("Password reset link sent to your email.");
+      setCountdown(45);
+      setIsSent(true);
+    } catch (err) {
+      const errorMsg =
+        err?.message || "Failed to send reset link. Please try again.";
+      setError(errorMsg);
+      toast.error(errorMsg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    try {
+      await forgotBrokerPassword(email.trim());
+      setCountdown(45);
+    } catch {
+      // ignore
+    }
   };
 
   const formattedCountdown = `00:${String(countdown).padStart(2, "0")}`;
@@ -79,9 +104,10 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all cursor-pointer"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all disabled:opacity-70 cursor-pointer"
             >
-              Send Reset Link
+              {isLoading ? "Sending..." : "Send Reset Link"}
             </button>
           </form>
 
@@ -125,7 +151,7 @@ export default function ForgotPasswordPage() {
             ) : (
               <button
                 type="button"
-                onClick={() => setCountdown(45)}
+                onClick={handleResend}
                 className="text-primary font-semibold hover:underline cursor-pointer"
               >
                 Resend now

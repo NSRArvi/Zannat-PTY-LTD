@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useSyncExternalStore } from "react";
 import DashboardPage from "../../components/dashboard/pages/admin/dashboard/DashboardPage";
+import SuperAdminDashboardPage from "../../components/dashboard/pages/admin/dashboard/SuperAdminDashboardPage";
 import CustomerDashboardPage from "../../components/dashboard/pages/customer/CustomerDashboardPage";
 
 function getStoredRole() {
@@ -27,6 +28,10 @@ function DashboardContent() {
 
   if (effectiveRole === "customer") {
     return <CustomerDashboardPage />;
+  }
+
+  if (effectiveRole === "super_admin") {
+    return <SuperAdminDashboardPage />;
   }
 
   return <DashboardPage />;

@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import AuthLayout from "@/components/auth/AuthLayout";
 import AuthInput from "@/components/auth/AuthInput";
+import { registerBroker } from "@/lib/api/brokerAuth";
+import { useToast } from "@/components/ui/ToastProvider";
 
 const registerFeatures = [
   {
@@ -41,6 +43,7 @@ const onboardingSteps = [
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -50,6 +53,7 @@ export default function RegisterPage() {
     agreed: true,
   });
   const [errors, setErrors] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -58,7 +62,7 @@ export default function RegisterPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
 
@@ -84,7 +88,8 @@ export default function RegisterPage() {
       nextErrors.confirmPassword = "Passwords do not match.";
     }
     if (!form.agreed) {
-      nextErrors.agreed = "You must agree to the Terms of Service and Privacy Policy.";
+      nextErrors.agreed =
+        "You must agree to the Terms of Service and Privacy Policy.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -93,7 +98,29 @@ export default function RegisterPage() {
     }
 
     setErrors({});
-    router.push("/");
+    setIsLoading(true);
+
+    try {
+      await registerBroker({
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        countryCode: "+61",
+        countryId: 14,
+        phone: form.phone.trim(),
+        termsAccepted: form.agreed,
+      });
+      toast.success("Account created! Please check your email to confirm.");
+      router.push("/");
+    } catch (err) {
+      setIsLoading(false);
+      const errorMsg =
+        err?.message || "Registration failed. Please check your details.";
+      toast.error(errorMsg);
+      if (err?.status === 409) {
+        setErrors({ email: errorMsg });
+      }
+    }
   };
 
   const howJoiningWorksCard = (
@@ -234,9 +261,10 @@ export default function RegisterPage() {
         <div className="pt-1">
           <button
             type="submit"
-            className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all cursor-pointer"
+            disabled={isLoading}
+            className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all disabled:opacity-70 cursor-pointer"
           >
-            Create Account
+            {isLoading ? "Creating Account..." : "Create Account"}
           </button>
         </div>
       </form>

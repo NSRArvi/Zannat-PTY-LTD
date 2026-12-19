@@ -3,21 +3,23 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Lock, Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import AuthLayout from "@/components/auth/AuthLayout";
 import AuthInput from "@/components/auth/AuthInput";
+import { loginBroker } from "@/lib/api/brokerAuth";
+import { setAuthSession } from "@/lib/api/client";
+import { useToast } from "@/components/ui/ToastProvider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormError("");
     const errors = {};
 
     const trimmedEmail = email.trim().toLowerCase();
@@ -40,33 +42,41 @@ export default function LoginPage() {
     setFieldErrors({});
     setIsLoading(true);
 
-    // Static login checks
-    if (trimmedEmail === "admin@zannatptyltd.com" && password === "password") {
-      try {
-        localStorage.setItem("user_role", "admin");
-        localStorage.setItem("user_email", trimmedEmail);
-      } catch {
-        // ignore
-      }
-      router.push("/dashboard");
-    } else if (
-      trimmedEmail === "user@zannatptyltd.com" &&
-      password === "password"
-    ) {
-      try {
-        localStorage.setItem("user_role", "customer");
-        localStorage.setItem("user_email", trimmedEmail);
-      } catch {
-        // ignore
-      }
+    // Static customer demo fallback until customer auth is wired
+    if (trimmedEmail === "user@zannatptyltd.com" && password === "password") {
+      setAuthSession({ role: "customer", email: trimmedEmail });
       router.push("/dashboard?role=customer");
-    } else {
+      return;
+    }
+
+    try {
+      const res = await loginBroker({ email: trimmedEmail, password });
+      const broker = res?.data?.broker;
+
+      if (broker?.status === "suspended") {
+        router.push("/suspended");
+        return;
+      }
+
+      if (broker?.status === "active") {
+        router.push("/dashboard");
+      } else {
+        router.push("/onboarding");
+      }
+    } catch (err) {
       setIsLoading(false);
-      setFormError("Incorrect email or password. Please try again.");
-      setFieldErrors({
-        password:
-          "Check your password — 2 attempts left before your account is locked.",
-      });
+      if (err?.status === 403 && err?.message?.toLowerCase().includes("suspend")) {
+        router.push("/suspended");
+        return;
+      }
+      const errorMsg =
+        err?.message || "Incorrect email or password. Please try again.";
+      toast.error(errorMsg);
+      if (err?.status === 401) {
+        setFieldErrors({
+          password: "Check your password and try again.",
+        });
+      }
     }
   };
 
@@ -80,13 +90,6 @@ export default function LoginPage() {
           Sign in to your Zannat broker portal to manage your scenarios.
         </p>
       </div>
-
-      {formError && (
-        <div className="mb-5 p-3.5 rounded-xl bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] text-xs sm:text-sm font-medium flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{formError}</span>
-        </div>
-      )}
 
       <form className="space-y-5" onSubmit={handleSubmit} noValidate>
         <AuthInput

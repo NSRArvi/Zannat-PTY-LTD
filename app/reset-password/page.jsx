@@ -1,16 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Lock } from "lucide-react";
 import AuthLayout from "@/components/auth/AuthLayout";
 import AuthInput from "@/components/auth/AuthInput";
+import { resetBrokerPassword } from "@/lib/api/brokerAuth";
+import { useToast } from "@/components/ui/ToastProvider";
 
-export default function ResetPasswordPage() {
+function ResetPasswordForm() {
   const router = useRouter();
+  const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") || "";
+
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
 
   const rules = [
     {
@@ -31,7 +38,7 @@ export default function ResetPasswordPage() {
     },
   ];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
 
@@ -52,8 +59,24 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    if (!token) {
+      toast.error("Missing or invalid password reset token.");
+      return;
+    }
+
     setErrors({});
-    router.push("/");
+    setIsLoading(true);
+
+    try {
+      await resetBrokerPassword({ token, newPassword, confirmPassword });
+      toast.success("Password reset successfully! Please sign in.");
+      router.push("/");
+    } catch (err) {
+      setIsLoading(false);
+      const errorMsg =
+        err?.message || "Failed to reset password. Please request a new link.";
+      toast.error(errorMsg);
+    }
   };
 
   return (
@@ -107,7 +130,10 @@ export default function ResetPasswordPage() {
         {/* Password Strength Checklist */}
         <ul className="space-y-2.5 pt-1">
           {rules.map((rule) => (
-            <li key={rule.label} className="flex items-center gap-2.5 text-xs sm:text-sm">
+            <li
+              key={rule.label}
+              className="flex items-center gap-2.5 text-xs sm:text-sm"
+            >
               {rule.met ? (
                 <span className="w-4 h-4 rounded-full bg-[#22c55e] text-white flex items-center justify-center shrink-0">
                   <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -131,12 +157,21 @@ export default function ResetPasswordPage() {
         <div className="pt-1">
           <button
             type="submit"
-            className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all cursor-pointer"
+            disabled={isLoading}
+            className="w-full py-3.5 px-4 rounded-xl shadow-sm text-sm font-semibold text-white bg-gradient-to-r from-[#7c94f8] to-[#4f6bf5] hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all disabled:opacity-70 cursor-pointer"
           >
-            Reset Password
+            {isLoading ? "Resetting..." : "Reset Password"}
           </button>
         </div>
       </form>
     </AuthLayout>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <ResetPasswordForm />
+    </Suspense>
   );
 }

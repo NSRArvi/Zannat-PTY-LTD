@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
@@ -15,6 +15,11 @@ import {
   LogOut,
 } from "lucide-react";
 import Sidebar from "./Sidebar";
+import { clearAuthSession, getAuthRole, getAuthUser } from "@/lib/api/client";
+
+function subscribe() {
+  return () => {};
+}
 
 export default function Topbar() {
   const router = useRouter();
@@ -25,10 +30,35 @@ export default function Topbar() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef(null);
 
-  const isCustomer = searchParams?.get("role") === "customer";
-  const userRole = isCustomer ? "Customer" : "Broker";
-  const userName = isCustomer ? "Noor Sashe" : "Noor Washe";
-  const userAvatarName = isCustomer ? "Noor+Sashe" : "Noor+Washe";
+  const storedRole = useSyncExternalStore(
+    subscribe,
+    () => getAuthRole() || "broker",
+    () => "broker"
+  );
+  const storedUserRaw = useSyncExternalStore(
+    subscribe,
+    () => {
+      const u = getAuthUser();
+      return u ? JSON.stringify(u) : "";
+    },
+    () => ""
+  );
+  const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+
+  const isCustomer =
+    searchParams?.get("role") === "customer" || storedRole === "customer";
+  const isSuperAdmin = !isCustomer && storedRole === "super_admin";
+
+  const userRole = isCustomer
+    ? "Customer"
+    : isSuperAdmin
+    ? storedUser?.role?.name || "Super Admin"
+    : "Broker";
+  const userName =
+    storedUser?.fullName ||
+    storedUser?.name ||
+    (isCustomer ? "Noor Sashe" : isSuperAdmin ? "Imran Ali" : "Noor Washe");
+  const userAvatarName = encodeURIComponent(userName);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -47,14 +77,9 @@ export default function Topbar() {
   }, []);
 
   const handleLogout = () => {
-    try {
-      localStorage.removeItem("user_role");
-      localStorage.removeItem("user_email");
-    } catch {
-      // ignore
-    }
+    clearAuthSession();
     setIsProfileMenuOpen(false);
-    router.push("/");
+    router.push(isSuperAdmin ? "/admin" : "/");
   };
 
   return (

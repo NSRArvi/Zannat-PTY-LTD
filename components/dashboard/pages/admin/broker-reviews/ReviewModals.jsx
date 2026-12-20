@@ -143,7 +143,7 @@ export function RequestChangesModal({
   onConfirm,
   isSubmitting,
 }) {
-  const [selected, setSelected] = useState(["business", "documents"]);
+  const [selected, setSelected] = useState([]);
   const [note, setNote] = useState("");
 
   if (!isOpen) return null;

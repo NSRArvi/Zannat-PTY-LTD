@@ -7,10 +7,20 @@ import {
   ArrowRight,
   Check,
   Copy,
+  Eye,
   FileText,
   Info,
   Upload,
 } from "lucide-react";
+
+function resolveReceiptUrl(path) {
+  if (!path) return null;
+  if (/^(https?:|blob:|data:)/i.test(path)) return path;
+  const origin = (
+    process.env.NEXT_PUBLIC_API_URL || "https://zannat.nsrdev.com/api/v1"
+  ).replace(/\/api\/v1\/?$/, "");
+  return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 function FieldError({ message }) {
   if (!message) return null;
@@ -189,10 +199,31 @@ export default function Step5JoiningFee({
                     if (file) onReceiptSelect(file);
                   }}
                 />
-                {receiptFile || payment.receiptName ? (
-                  <div className="inline-flex items-center gap-2 text-sm font-medium text-text-dark">
-                    <FileText className="w-5 h-5 text-primary" />
-                    <span>{receiptFile?.name || payment.receiptName}</span>
+                {receiptFile || payment.receiptName || payment.receiptFilePath ? (
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <div className="inline-flex items-center gap-2 text-sm font-medium text-text-dark max-w-full">
+                      <FileText className="w-5 h-5 text-primary shrink-0" />
+                      <span className="truncate">
+                        {receiptFile?.name || payment.receiptName || "Receipt"}
+                      </span>
+                    </div>
+                    {(receiptFile || payment.receiptFilePath) && (
+                      <a
+                        href={
+                          receiptFile
+                            ? URL.createObjectURL(receiptFile)
+                            : resolveReceiptUrl(payment.receiptFilePath)
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#eef2ff] hover:bg-[#e0e7ff] text-primary text-xs font-semibold transition-colors shrink-0"
+                        title="View receipt"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </a>
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-2">

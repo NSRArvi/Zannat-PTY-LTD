@@ -116,22 +116,79 @@ export default function OnboardingStatusView({
 
   // 2. ACTION REQUIRED
   if (status === "action_required") {
-    const rejectedItems = statusData?.rejectedItems || [
-      {
-        title: "Professional Indemnity Insurance",
-        reason:
-          "Certificate has expired. Please upload your current certificate of currency.",
-        actionLabel: "Re-upload",
-        targetStep: 4,
-      },
-      {
-        title: "Payment Proof",
-        reason:
-          "Transfer amount doesn't match AUD $400. Upload the correct receipt.",
-        actionLabel: "Re-submit",
-        targetStep: 5,
-      },
-    ];
+    const DOC_LABELS = {
+      photo_id: "Photo ID",
+      credit_licence: "Credit Licence / ACR Certificate",
+      association_certificate: "Accreditation Certificate",
+      pi_insurance: "Professional Indemnity Insurance",
+    };
+
+    const getBadgeStyle = (itemStatus) => {
+      const s = (itemStatus || "").toLowerCase();
+      if (s === "verified" || s === "approved") {
+        return { label: "Verified", cls: "bg-[#dcfce7] text-[#16a34a]" };
+      }
+      if (s === "rejected") {
+        return { label: "Rejected", cls: "bg-[#fef2f2] text-[#dc2626]" };
+      }
+      if (s === "uploaded") {
+        return { label: "Uploaded", cls: "bg-[#eef2ff] text-primary" };
+      }
+      return {
+        label: itemStatus || "Pending",
+        cls: "bg-[#fef3c7] text-[#d97706]",
+      };
+    };
+
+    const rawDocs = Array.isArray(statusData?.documents)
+      ? statusData.documents
+      : Array.isArray(statusData?.profile?.documents)
+      ? statusData.profile.documents
+      : Array.isArray(statusData?.broker?.documents)
+      ? statusData.broker.documents
+      : [];
+
+    const docItems = rawDocs.map((d) => ({
+      key: `doc-${d.id || d.documentType}`,
+      title: DOC_LABELS[d.documentType] || d.label || d.documentType,
+      status: d.status || "pending",
+      reason: d.adminNote || d.rejectionReason || "",
+      actionLabel: "Re-upload",
+      targetStep: 4,
+    }));
+
+    const latestPayment =
+      statusData?.latestPayment ||
+      statusData?.payment ||
+      statusData?.profile?.latestPayment ||
+      (Array.isArray(statusData?.joiningFeePayments) &&
+      statusData.joiningFeePayments.length > 0
+        ? statusData.joiningFeePayments[statusData.joiningFeePayments.length - 1]
+        : Array.isArray(statusData?.profile?.joiningFeePayments) &&
+          statusData.profile.joiningFeePayments.length > 0
+        ? statusData.profile.joiningFeePayments[
+            statusData.profile.joiningFeePayments.length - 1
+          ]
+        : null);
+
+    const paymentItems = latestPayment
+      ? [
+          {
+            key: `payment-${latestPayment.id || "latest"}`,
+            title: "Payment Proof",
+            status: latestPayment.status || "pending",
+            reason:
+              latestPayment.adminNote || latestPayment.rejectionReason || "",
+            actionLabel: "Re-submit",
+            targetStep: 5,
+          },
+        ]
+      : [];
+
+    const allItems = [...docItems, ...paymentItems];
+    const rejectedCount = allItems.filter(
+      (i) => (i.status || "").toLowerCase() === "rejected"
+    ).length;
 
     return (
       <div className="max-w-xl mx-auto bg-white rounded-2xl border border-gray-200/80 p-8 sm:p-10 shadow-2xs space-y-6">
@@ -144,48 +201,78 @@ export default function OnboardingStatusView({
             Action needed on your application
           </h2>
           <p className="text-sm text-text-primary mt-2 leading-relaxed">
-            Some items need your attention before we can continue the review.
+            {rejectedCount === 1
+              ? "1 item needs your attention before we can continue the review."
+              : rejectedCount > 1
+              ? `${rejectedCount} items need your attention before we can continue the review.`
+              : "Please review the requested changes below."}{" "}
             Fix them and resubmit — everything else is saved.
           </p>
         </div>
 
         <div className="space-y-3">
-          {rejectedItems.map((item, idx) => (
-            <div
-              key={idx}
-              className="bg-[#f8f9fa] border border-gray-200/70 rounded-2xl p-4 sm:p-5 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h4 className="text-sm font-bold text-text-dark">
-                    {item.title || item.documentType || "Required Item"}
-                  </h4>
-                  <p className="text-xs text-text-primary mt-1 leading-relaxed">
-                    Reason: {item.reason || item.rejectionReason}
-                  </p>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[#fef2f2] text-[#dc2626] text-xs font-semibold shrink-0">
-                  Rejected
-                </span>
-              </div>
+          {allItems.length > 0 ? (
+            allItems.map((item) => {
+              const badge = getBadgeStyle(item.status);
+              const isRejected =
+                (item.status || "").toLowerCase() === "rejected";
 
+              return (
+                <div
+                  key={item.key}
+                  className="bg-[#f8f9fa] border border-gray-200/70 rounded-2xl p-4 sm:p-5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-text-dark">
+                        {item.title}
+                      </h4>
+                      {isRejected && item.reason && (
+                        <p className="text-xs text-text-primary mt-1 leading-relaxed">
+                          Reason: {item.reason}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 capitalize ${badge.cls}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </div>
+
+                  {isRejected && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onGoToStep?.(item.targetStep)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#c7d2fe] bg-white hover:bg-[#f8faff] text-primary text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{item.actionLabel}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <div className="bg-[#f8f9fa] border border-gray-200/70 rounded-2xl p-4 sm:p-5 space-y-3">
+              <p className="text-sm font-medium text-text-dark">
+                {statusData?.rejectionReason ||
+                  broker?.rejectionReason ||
+                  "Please review and update your application details."}
+              </p>
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() =>
-                    onGoToStep?.(
-                      item.targetStep ||
-                        (item.type === "payment" ? 5 : 4)
-                    )
-                  }
+                  onClick={() => onGoToStep?.(1)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#c7d2fe] bg-white hover:bg-[#f8faff] text-primary text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{item.actionLabel || "Re-upload"}</span>
+                  <span>Update Application</span>
                 </button>
               </div>
             </div>
-          ))}
+          )}
         </div>
 
         <div>

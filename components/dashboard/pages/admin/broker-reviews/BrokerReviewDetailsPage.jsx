@@ -213,7 +213,7 @@ export default function BrokerReviewDetailsPage({ brokerId }) {
     data.latestPayment ||
     data.payment ||
     (Array.isArray(data.joiningFeePayments) && data.joiningFeePayments.length > 0
-      ? data.joiningFeePayments[data.joiningFeePayments.length - 1]
+      ? data.joiningFeePayments[0]
       : null);
   const timeline = Array.isArray(data.timeline) ? data.timeline : [];
 
@@ -707,12 +707,32 @@ export default function BrokerReviewDetailsPage({ brokerId }) {
                     "—"}
                 </p>
               </div>
-              <div className="py-2 last:pb-0">
+              <div className="py-2">
                 <p className="text-xs text-text-primary">Bank reference</p>
                 <p className="font-semibold text-text-dark mt-0.5">
                   {payment?.referenceNumber || "—"}
                 </p>
               </div>
+              {payment?.receiptFilePath && (
+                <div className="py-2 last:pb-0">
+                  <p className="text-xs text-text-primary">Payment Receipt</p>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <span className="font-medium text-text-dark text-xs truncate">
+                      {payment.originalFileName || "Receipt"}
+                    </span>
+                    <a
+                      href={resolveFileUrl({ filePath: payment.receiptFilePath })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-gray-200 hover:border-primary text-primary text-xs font-semibold shrink-0 transition-colors"
+                      title="View receipt"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View</span>
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             {payment && !isPaymentVerified && (

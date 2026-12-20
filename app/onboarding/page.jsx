@@ -104,6 +104,7 @@ export default function BrokerOnboardingPage() {
     transferDate: "",
     referenceNumber: "",
     receiptName: "",
+    receiptFilePath: "",
   });
   const [receiptFile, setReceiptFile] = useState(null);
 
@@ -211,13 +212,23 @@ export default function BrokerOnboardingPage() {
           if (d.joiningFeeConfig) {
             setFeeConfig(d.joiningFeeConfig);
           }
-          if (d.latestPayment) {
+          const latestPay =
+            d.latestPayment ||
+            (Array.isArray(d.joiningFeePayments) &&
+            d.joiningFeePayments.length > 0
+              ? d.joiningFeePayments[0]
+              : null);
+          if (latestPay) {
             setPayment({
-              transferDate: d.latestPayment.transferDate
-                ? d.latestPayment.transferDate.slice(0, 10)
+              transferDate: latestPay.transferDate
+                ? latestPay.transferDate.slice(0, 10)
                 : "",
-              referenceNumber: d.latestPayment.referenceNumber || "",
-              receiptName: d.latestPayment.receiptFileName || "",
+              referenceNumber: latestPay.referenceNumber || "",
+              receiptName:
+                latestPay.originalFileName ||
+                latestPay.receiptFileName ||
+                "",
+              receiptFilePath: latestPay.receiptFilePath || "",
             });
           }
         }

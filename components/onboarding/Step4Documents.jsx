@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Eye,
   FileText,
+  Image as ImageIcon,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -58,6 +59,34 @@ function resolveDocumentUrl(uploaded) {
     process.env.NEXT_PUBLIC_API_URL || "https://zannat.nsrdev.com/api/v1"
   ).replace(/\/api\/v1\/?$/, "");
   return `${apiOrigin}${raw.startsWith("/") ? raw : `/${raw}`}`;
+}
+
+function getMimeLabel(mimeType, fileName = "") {
+  const mime = (mimeType || "").toLowerCase();
+  if (mime.includes("pdf")) return "PDF";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "JPEG";
+  if (mime.includes("png")) return "PNG";
+  if (mime.includes("webp")) return "WEBP";
+  const ext = fileName.split(".").pop();
+  return ext && ext.length <= 5 ? ext.toUpperCase() : "";
+}
+
+function isImageMime(mimeType, fileName = "") {
+  const mime = (mimeType || "").toLowerCase();
+  if (mime.startsWith("image/")) return true;
+  return /\.(jpg|jpeg|png|webp|gif)$/i.test(fileName);
+}
+
+function getDocStatusBadge(status) {
+  const s = (status || "").toLowerCase();
+  if (!s || s === "uploaded") return null;
+  if (s === "verified" || s === "approved") {
+    return { label: "Verified", cls: "bg-[#dcfce7] text-[#16a34a]" };
+  }
+  if (s === "rejected") {
+    return { label: "Rejected", cls: "bg-[#fef2f2] text-[#dc2626]" };
+  }
+  return { label: status, cls: "bg-[#fef3c7] text-[#d97706]" };
 }
 
 export default function Step4Documents({
@@ -119,15 +148,28 @@ export default function Step4Documents({
                     </div>
                   </div>
 
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
-                      uploaded
-                        ? "bg-[#dcfce7] text-[#16a34a]"
-                        : "bg-[#fef3c7] text-[#d97706]"
-                    }`}
-                  >
-                    {uploaded ? "Uploaded" : "Required"}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {uploaded &&
+                      (() => {
+                        const statusBadge = getDocStatusBadge(uploaded.status);
+                        return statusBadge ? (
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${statusBadge.cls}`}
+                          >
+                            {statusBadge.label}
+                          </span>
+                        ) : null;
+                      })()}
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                        uploaded
+                          ? "bg-[#dcfce7] text-[#16a34a]"
+                          : "bg-[#fef3c7] text-[#d97706]"
+                      }`}
+                    >
+                      {uploaded ? "Uploaded" : "Required"}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Uploaded File Pill or Upload Dropzone */}
@@ -142,13 +184,35 @@ export default function Step4Documents({
                     {uploaded ? (
                       <div className="flex items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl px-4 py-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <FileText className="w-4 h-4 text-[#ef4444] shrink-0" />
-                          <span className="text-xs sm:text-sm font-medium text-text-dark truncate">
-                            {uploaded.fileName || uploaded.name || "document.pdf"}
-                            {uploaded.fileSize
-                              ? ` · ${formatFileSize(uploaded.fileSize)}`
-                              : ""}
-                          </span>
+                          {isImageMime(
+                            uploaded.mimeType,
+                            uploaded.originalFileName || uploaded.fileName
+                          ) ? (
+                            <ImageIcon className="w-4 h-4 text-[#16a34a] shrink-0" />
+                          ) : (
+                            <FileText className="w-4 h-4 text-[#ef4444] shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-medium text-text-dark truncate">
+                              {uploaded.originalFileName ||
+                                uploaded.fileName ||
+                                uploaded.name ||
+                                "document"}
+                            </p>
+                            <p className="text-[11px] text-text-primary">
+                              {[
+                                getMimeLabel(
+                                  uploaded.mimeType,
+                                  uploaded.originalFileName || uploaded.fileName
+                                ),
+                                uploaded.fileSize
+                                  ? formatFileSize(uploaded.fileSize)
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           {(() => {

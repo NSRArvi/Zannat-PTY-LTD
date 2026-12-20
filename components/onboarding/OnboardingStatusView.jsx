@@ -23,8 +23,98 @@ export default function OnboardingStatusView({
   const firstName = (broker?.fullName || "Broker").split(" ")[0];
   const email = broker?.email || "";
 
-  // 1. UNDER REVIEW
-  if (status === "under_review") {
+  const DOC_LABELS = {
+    photo_id: "Photo ID",
+    credit_licence: "Credit Licence / ACR Certificate",
+    association_certificate: "Accreditation Certificate",
+    pi_insurance: "Professional Indemnity Insurance",
+  };
+
+  const profile = statusData?.profile || statusData || {};
+  const personalProfile =
+    profile.personalProfile || statusData?.personalProfile;
+  const businessProfile =
+    profile.businessProfile || statusData?.businessProfile;
+  const professionalProfile =
+    profile.professionalProfile || statusData?.professionalProfile;
+
+  const profileItems = [
+    personalProfile && {
+      key: "profile-personal",
+      title: "Personal Information",
+      status: personalProfile.status || "pending",
+      reason: personalProfile.adminNote || "",
+      actionLabel: "Update",
+      targetStep: 1,
+    },
+    businessProfile && {
+      key: "profile-business",
+      title: "Business Information",
+      status: businessProfile.status || "pending",
+      reason: businessProfile.adminNote || "",
+      actionLabel: "Update",
+      targetStep: 2,
+    },
+    professionalProfile && {
+      key: "profile-professional",
+      title: "Professional Information",
+      status: professionalProfile.status || "pending",
+      reason: professionalProfile.adminNote || "",
+      actionLabel: "Update",
+      targetStep: 3,
+    },
+  ].filter(Boolean);
+
+  const rawDocs = Array.isArray(statusData?.documents)
+    ? statusData.documents
+    : Array.isArray(statusData?.profile?.documents)
+    ? statusData.profile.documents
+    : Array.isArray(statusData?.broker?.documents)
+    ? statusData.broker.documents
+    : [];
+
+  const docItems = rawDocs.map((d) => ({
+    key: `doc-${d.id || d.documentType}`,
+    title: DOC_LABELS[d.documentType] || d.label || d.documentType,
+    status: d.status || "pending",
+    reason: d.adminNote || d.rejectionReason || "",
+    actionLabel: "Re-upload",
+    targetStep: 4,
+  }));
+
+  const latestPayment =
+    statusData?.latestPayment ||
+    statusData?.payment ||
+    statusData?.profile?.latestPayment ||
+    (Array.isArray(statusData?.joiningFeePayments) &&
+    statusData.joiningFeePayments.length > 0
+      ? statusData.joiningFeePayments[0]
+      : Array.isArray(statusData?.profile?.joiningFeePayments) &&
+        statusData.profile.joiningFeePayments.length > 0
+      ? statusData.profile.joiningFeePayments[0]
+      : null);
+
+  const paymentItems = latestPayment
+    ? [
+        {
+          key: `payment-${latestPayment.id || "latest"}`,
+          title: "Payment Proof",
+          status: latestPayment.status || "pending",
+          reason:
+            latestPayment.adminNote || latestPayment.rejectionReason || "",
+          actionLabel: "Re-submit",
+          targetStep: 5,
+        },
+      ]
+    : [];
+
+  const allItems = [...profileItems, ...docItems, ...paymentItems];
+  const hasRejectedItem = allItems.some(
+    (i) => (i.status || "").toLowerCase() === "rejected"
+  );
+
+  // 1. UNDER REVIEW (only when no individual item is rejected)
+  if (status === "under_review" && !hasRejectedItem) {
     const timeline = statusData?.timeline || [
       { label: "Account created", state: "done", meta: "Completed" },
       { label: "Profile & documents submitted", state: "done", meta: "Completed" },
@@ -114,15 +204,8 @@ export default function OnboardingStatusView({
     );
   }
 
-  // 2. ACTION REQUIRED
-  if (status === "action_required") {
-    const DOC_LABELS = {
-      photo_id: "Photo ID",
-      credit_licence: "Credit Licence / ACR Certificate",
-      association_certificate: "Accreditation Certificate",
-      pi_insurance: "Professional Indemnity Insurance",
-    };
-
+  // 2. ACTION REQUIRED (or any item in documents/profile/payment is rejected)
+  if (status === "action_required" || hasRejectedItem) {
     const getBadgeStyle = (itemStatus) => {
       const s = (itemStatus || "").toLowerCase();
       if (s === "verified" || s === "approved") {
@@ -140,52 +223,6 @@ export default function OnboardingStatusView({
       };
     };
 
-    const rawDocs = Array.isArray(statusData?.documents)
-      ? statusData.documents
-      : Array.isArray(statusData?.profile?.documents)
-      ? statusData.profile.documents
-      : Array.isArray(statusData?.broker?.documents)
-      ? statusData.broker.documents
-      : [];
-
-    const docItems = rawDocs.map((d) => ({
-      key: `doc-${d.id || d.documentType}`,
-      title: DOC_LABELS[d.documentType] || d.label || d.documentType,
-      status: d.status || "pending",
-      reason: d.adminNote || d.rejectionReason || "",
-      actionLabel: "Re-upload",
-      targetStep: 4,
-    }));
-
-    const latestPayment =
-      statusData?.latestPayment ||
-      statusData?.payment ||
-      statusData?.profile?.latestPayment ||
-      (Array.isArray(statusData?.joiningFeePayments) &&
-      statusData.joiningFeePayments.length > 0
-        ? statusData.joiningFeePayments[statusData.joiningFeePayments.length - 1]
-        : Array.isArray(statusData?.profile?.joiningFeePayments) &&
-          statusData.profile.joiningFeePayments.length > 0
-        ? statusData.profile.joiningFeePayments[
-            statusData.profile.joiningFeePayments.length - 1
-          ]
-        : null);
-
-    const paymentItems = latestPayment
-      ? [
-          {
-            key: `payment-${latestPayment.id || "latest"}`,
-            title: "Payment Proof",
-            status: latestPayment.status || "pending",
-            reason:
-              latestPayment.adminNote || latestPayment.rejectionReason || "",
-            actionLabel: "Re-submit",
-            targetStep: 5,
-          },
-        ]
-      : [];
-
-    const allItems = [...docItems, ...paymentItems];
     const rejectedCount = allItems.filter(
       (i) => (i.status || "").toLowerCase() === "rejected"
     ).length;

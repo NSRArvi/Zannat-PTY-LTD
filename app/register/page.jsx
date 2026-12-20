@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Check,
   DollarSign,
   Landmark,
   Lock,
@@ -62,6 +63,25 @@ export default function RegisterPage() {
     }
   };
 
+  const passwordRules = [
+    {
+      label: "At least 8 characters",
+      met: form.password.length >= 8,
+    },
+    {
+      label: "One uppercase letter",
+      met: /[A-Z]/.test(form.password),
+    },
+    {
+      label: "One number",
+      met: /[0-9]/.test(form.password),
+    },
+    {
+      label: "One special character",
+      met: /[^A-Za-z0-9]/.test(form.password),
+    },
+  ];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
@@ -79,8 +99,8 @@ export default function RegisterPage() {
     }
     if (!form.password) {
       nextErrors.password = "Please create a password.";
-    } else if (form.password.length < 8) {
-      nextErrors.password = "Password must be at least 8 characters.";
+    } else if (!passwordRules.every((r) => r.met)) {
+      nextErrors.password = "Please meet all password requirements.";
     }
     if (!form.confirmPassword) {
       nextErrors.confirmPassword = "Please re-enter your password.";
@@ -228,6 +248,33 @@ export default function RegisterPage() {
             error={errors.confirmPassword}
           />
         </div>
+
+        {/* Password Strength Checklist */}
+        <ul className="space-y-2 pt-0.5">
+          {passwordRules.map((rule) => (
+            <li
+              key={rule.label}
+              className="flex items-center gap-2.5 text-xs sm:text-sm"
+            >
+              {rule.met ? (
+                <span className="w-4 h-4 rounded-full bg-[#22c55e] text-white flex items-center justify-center shrink-0">
+                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                </span>
+              ) : (
+                <span className="w-4 h-4 rounded-full bg-gray-100 border border-gray-200 shrink-0" />
+              )}
+              <span
+                className={
+                  rule.met
+                    ? "text-text-dark font-medium"
+                    : "text-text-primary"
+                }
+              >
+                {rule.label}
+              </span>
+            </li>
+          ))}
+        </ul>
 
         {/* Terms Checkbox */}
         <div>

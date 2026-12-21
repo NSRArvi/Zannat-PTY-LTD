@@ -12,15 +12,7 @@ import {
   Info,
   Upload,
 } from "lucide-react";
-
-function resolveReceiptUrl(path) {
-  if (!path) return null;
-  if (/^(https?:|blob:|data:)/i.test(path)) return path;
-  const origin = (
-    process.env.NEXT_PUBLIC_API_URL || "https://zannat.nsrdev.com/api/v1"
-  ).replace(/\/api\/v1\/?$/, "");
-  return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
-}
+import { resolveAssetUrl } from "@/lib/api/client";
 
 function FieldError({ message }) {
   if (!message) return null;
@@ -212,7 +204,7 @@ export default function Step5JoiningFee({
                         href={
                           receiptFile
                             ? URL.createObjectURL(receiptFile)
-                            : resolveReceiptUrl(payment.receiptFilePath)
+                            : resolveAssetUrl(payment.receiptFilePath)
                         }
                         target="_blank"
                         rel="noopener noreferrer"

@@ -21,6 +21,7 @@ import {
   submitBrokerDecision,
 } from "@/lib/api/adminAuth";
 import { useToast } from "@/components/ui/ToastProvider";
+import { resolveAssetUrl } from "@/lib/api/client";
 import {
   ApproveBrokerModal,
   RejectDocumentModal,
@@ -59,12 +60,7 @@ function formatDate(d) {
 function resolveFileUrl(doc) {
   const raw =
     doc?.fileUrl || doc?.url || doc?.documentUrl || doc?.filePath || doc?.path;
-  if (!raw) return null;
-  if (/^(https?:|blob:|data:)/i.test(raw)) return raw;
-  const origin = (
-    process.env.NEXT_PUBLIC_API_URL || "https://zannat.nsrdev.com/api/v1"
-  ).replace(/\/api\/v1\/?$/, "");
-  return `${origin}${raw.startsWith("/") ? raw : `/${raw}`}`;
+  return resolveAssetUrl(raw);
 }
 
 export default function BrokerReviewDetailsPage({ brokerId }) {

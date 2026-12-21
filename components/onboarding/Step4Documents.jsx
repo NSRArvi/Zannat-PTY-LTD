@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { resolveAssetUrl } from "@/lib/api/client";
 
 const DOCUMENT_SLOTS = [
   {
@@ -53,12 +54,7 @@ function resolveDocumentUrl(uploaded) {
     uploaded.path ||
     uploaded.previewUrl ||
     null;
-  if (!raw) return null;
-  if (/^(https?:|blob:|data:)/i.test(raw)) return raw;
-  const apiOrigin = (
-    process.env.NEXT_PUBLIC_API_URL || "https://zannat.nsrdev.com/api/v1"
-  ).replace(/\/api\/v1\/?$/, "");
-  return `${apiOrigin}${raw.startsWith("/") ? raw : `/${raw}`}`;
+  return resolveAssetUrl(raw);
 }
 
 function getMimeLabel(mimeType, fileName = "") {

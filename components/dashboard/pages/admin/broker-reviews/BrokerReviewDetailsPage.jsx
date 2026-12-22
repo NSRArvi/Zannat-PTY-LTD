@@ -17,7 +17,6 @@ import {
 import {
   getAdminBrokerApplicationById,
   reviewBrokerDocument,
-  reviewBrokerPayment,
   submitBrokerDecision,
 } from "@/lib/api/adminAuth";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -132,20 +131,6 @@ export default function BrokerReviewDetailsPage({ brokerId }) {
       await loadDetails();
     } catch (err) {
       toast.error(err?.message || "Failed to reject document.");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleVerifyPayment = async (paymentId) => {
-    if (!paymentId) return;
-    setActionLoading(true);
-    try {
-      await reviewBrokerPayment(brokerId, paymentId, { status: "verified" });
-      toast.success("Payment verified.");
-      await loadDetails();
-    } catch (err) {
-      toast.error(err?.message || "Failed to verify payment.");
     } finally {
       setActionLoading(false);
     }
@@ -703,47 +688,20 @@ export default function BrokerReviewDetailsPage({ brokerId }) {
                     "—"}
                 </p>
               </div>
-              <div className="py-2">
+              <div className="py-2 last:pb-0">
                 <p className="text-xs text-text-primary">Bank reference</p>
                 <p className="font-semibold text-text-dark mt-0.5">
                   {payment?.referenceNumber || "—"}
                 </p>
               </div>
-              {payment?.receiptFilePath && (
-                <div className="py-2 last:pb-0">
-                  <p className="text-xs text-text-primary">Payment Receipt</p>
-                  <div className="flex items-center justify-between gap-2 mt-1">
-                    <span className="font-medium text-text-dark text-xs truncate">
-                      {payment.originalFileName || "Receipt"}
-                    </span>
-                    <a
-                      href={resolveFileUrl({ filePath: payment.receiptFilePath })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-gray-200 hover:border-primary text-primary text-xs font-semibold shrink-0 transition-colors"
-                      title="View receipt"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>View</span>
-                    </a>
-                  </div>
-                </div>
-              )}
             </div>
 
-            {payment && !isPaymentVerified && (
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={() => handleVerifyPayment(payment.id)}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#22c55e] hover:bg-green-600 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
-              >
-                Verify Payment
-              </button>
-            )}
-
             <Link
-              href="/dashboard/payments"
+              href={
+                payment?.id
+                  ? `/dashboard/payments/${payment.id}`
+                  : "/dashboard/payments"
+              }
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
             >
               <span>Open in Payments</span>

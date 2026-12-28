@@ -134,7 +134,7 @@ function CreateScenarioContent() {
           : res?.data?.categories || res?.data?.items || [];
         setLoanCategories(list);
         if (list.length > 0) {
-          setSelectedCategoryId((prev) => prev || list[0].id);
+          setSelectedCategoryId((prev) => prev || list[0].publicId || list[0].id);
         }
       } catch {
         // ignore
@@ -161,7 +161,7 @@ function CreateScenarioContent() {
         const res = await getScenarioDraft({ draftId: urlDraftId });
         if (cancelled || !res?.data) return;
         const d = res.data;
-        setDraftId(d.id || d.draftId || urlDraftId);
+        setDraftId(d.draftPublicId || d.publicId || d.id || d.draftId || urlDraftId);
         if (d.loanCategoryId) setSelectedCategoryId(d.loanCategoryId);
         if (d.currentStep) setCurrentStep(Number(d.currentStep));
         if (d.personalDetails) {
@@ -210,8 +210,8 @@ function CreateScenarioContent() {
         file,
         ...(draftId ? { draftId } : {}),
       });
-      if (res?.data?.draftId) {
-        setDraftId(res.data.draftId);
+      if (res?.data?.draftPublicId || res?.data?.draftId) {
+        setDraftId(res.data.draftPublicId || res.data.draftId);
       }
       setDocuments((prev) => ({
         ...prev,
@@ -427,9 +427,114 @@ function CreateScenarioContent() {
       countryId: 14,
       countryCode: "+61",
     });
-    const cid = res?.data?.id || res?.data?.customer?.id || null;
+    const cid = res?.data?.publicId || res?.data?.id || res?.data?.customer?.publicId || res?.data?.customer?.id || null;
     if (cid) setCustomerId(cid);
     return cid;
+  };
+
+  const toNum = (v) => {
+    if (v === "" || v === null || v === undefined) return 0;
+    const n = Number(String(v).replace(/[^0-9.-]/g, ""));
+    return Number.isNaN(n) ? 0 : n;
+  };
+
+  const buildPersonalDetailsPayload = () => ({
+    loanAmount: toNum(personalDetails.loanAmount),
+    typeOfHomeLoan: personalDetails.loanType,
+    citizenshipStatus: personalDetails.citizenshipStatus,
+    whoIsApplying: personalDetails.applyingAs,
+    currentAddress: personalDetails.currentAddress,
+    currentAddressStatus: personalDetails.currentAddressStatus,
+    ...(personalDetails.currentAddressStatus === "renting"
+      ? {
+          landlordName: personalDetails.currentLandlord,
+          monthlyRent: toNum(personalDetails.currentRent),
+        }
+      : {}),
+    currentAddressStartDate: personalDetails.currentLivingDate,
+    previousAddress: personalDetails.previousAddress,
+    previousAddressStatus: personalDetails.previousAddressStatus,
+    ...(personalDetails.previousAddressStatus === "renting"
+      ? {
+          prevLandlordName: personalDetails.previousLandlord,
+          prevMonthlyRent: toNum(personalDetails.previousRent),
+        }
+      : {}),
+    prevAddressStartDate: personalDetails.previousLivingDate,
+    maritalStatus: personalDetails.maritalStatus,
+    dependentsCount: toNum(personalDetails.dependents),
+    accountantName: personalDetails.accountantName,
+    accountantPhone: personalDetails.accountantPhone,
+    accountantEmail: personalDetails.accountantEmail,
+  });
+
+  const buildIncomeAssetsPayload = () => {
+    const hasOther = incomeAssets.hasOtherIncome === "Yes";
+    return {
+      employmentStatus: incomeAssets.employmentStatus,
+      occupation: incomeAssets.occupation,
+      employerName: incomeAssets.employerName,
+      employerPhone: incomeAssets.employerPhone,
+      jobStartDate: incomeAssets.jobStartDate,
+      incomeAfterTaxPerWeek: toNum(incomeAssets.incomeAfterTax),
+      hasOtherIncome: hasOther,
+      ...(hasOther
+        ? {
+            incomeSource: incomeAssets.otherIncomeSource,
+            additionalOccupation: incomeAssets.otherOccupation,
+            additionalEmployerName: incomeAssets.otherEmployerName,
+            additionalEmployerPhone: incomeAssets.otherEmployerPhone,
+            additionalJobStartDate: incomeAssets.otherJobStartDate,
+          }
+        : {}),
+      realEstateValue: toNum(incomeAssets.realEstateValue),
+      superannuationValue: toNum(incomeAssets.superannuation),
+      vehiclesValue: toNum(incomeAssets.vehicleValue),
+      homeContentsValue: toNum(incomeAssets.homeContentsValue),
+    };
+  };
+
+  const buildExpensesLiabilitiesPayload = () => {
+    const hasCard = expenseLiabilities.hasCreditCard === "Yes";
+    const hasLoan = expenseLiabilities.hasOtherLoan === "Yes";
+    return {
+      rentShare: toNum(expenseLiabilities.monthlyRentShare),
+      foodEntertainmentClothing: toNum(expenseLiabilities.monthlyLivingExpenses),
+      utilitiesInsuranceMobile: toNum(expenseLiabilities.monthlyUtilityExpenses),
+      hasCreditCard: hasCard,
+      ...(hasCard
+        ? {
+            creditCardProvider: expenseLiabilities.creditCardProvider,
+            creditCardLimit: toNum(expenseLiabilities.creditCardLimit),
+            combinedAmountOwed: toNum(expenseLiabilities.creditCardOwing),
+          }
+        : {}),
+      hasOtherLoan: hasLoan,
+      ...(hasLoan
+        ? {
+            otherLoanAmountOwed: toNum(expenseLiabilities.otherLoanAmount),
+            otherLoanMonthlyRepayment: toNum(expenseLiabilities.otherLoanRepayment),
+          }
+        : {}),
+    };
+  };
+
+  const buildNeedsObjectivesPayload = () => {
+    const anticipate = needsObjectives.anticipateChanges === "Yes";
+    const emergency = needsObjectives.hasEmergencyFund === "Yes";
+    const problems = needsObjectives.hasRepaymentProblems === "Yes";
+    const judgments = needsObjectives.hasUnsatisfiedJudgments === "Yes";
+    return {
+      anticipateChanges: anticipate,
+      ...(anticipate ? { anticipateChangesComment: needsObjectives.anticipateChangesComment } : {}),
+      financialExperience: (needsObjectives.financialExperience || "medium").toLowerCase(),
+      hasEmergencyFund: emergency,
+      ...(emergency ? { emergencyFundComment: needsObjectives.emergencyFundComment } : {}),
+      hadRepaymentProblems: problems,
+      ...(problems ? { repaymentProblemsComment: needsObjectives.repaymentProblemsComment } : {}),
+      hasUnsatisfiedJudgments: judgments,
+      ...(judgments ? { unsatisfiedJudgmentsComment: needsObjectives.unsatisfiedJudgmentsComment } : {}),
+    };
   };
 
   const handleNext = async () => {
@@ -444,37 +549,37 @@ function CreateScenarioContent() {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
           ...(selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}),
-          personalDetails,
+          personalDetails: buildPersonalDetailsPayload(),
         });
-        if (res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftId || res.data.id);
+        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
         }
       } else if (currentStep === 2) {
         const res = await saveScenarioStep(2, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
-          incomeAndAssets: incomeAssets,
+          incomeAndAssets: buildIncomeAssetsPayload(),
         });
-        if (res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftId || res.data.id);
+        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
         }
       } else if (currentStep === 3) {
         const res = await saveScenarioStep(3, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
-          expensesLiabilities: expenseLiabilities,
+          expensesLiabilities: buildExpensesLiabilitiesPayload(),
         });
-        if (res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftId || res.data.id);
+        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
         }
       } else if (currentStep === 4) {
         const res = await saveScenarioStep(4, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
-          needsObjectives,
+          needsObjectives: buildNeedsObjectivesPayload(),
         });
-        if (res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftId || res.data.id);
+        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
         }
       }
 
@@ -552,14 +657,14 @@ function CreateScenarioContent() {
           <div className="relative">
             <select
               value={selectedCategoryId || ""}
-              onChange={(e) => setSelectedCategoryId(Number(e.target.value))}
+              onChange={(e) => setSelectedCategoryId(e.target.value)}
               className="appearance-none w-full bg-[#f8f9fa] border border-gray-200 rounded-xl pl-4 pr-10 py-3 text-sm font-medium text-text-dark outline-none cursor-pointer focus:border-primary"
             >
               <option value="" disabled>
                 Select Loan Type
               </option>
               {loanCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
+                <option key={cat.publicId || cat.id} value={cat.publicId || cat.id}>
                   {cat.name || cat.title}
                 </option>
               ))}
@@ -677,15 +782,17 @@ function CreateScenarioContent() {
                   ...(draftId ? { draftId } : {}),
                   ...(cid ? { customerId: cid } : {}),
                   ...(selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}),
-                  ...(selectedLender?.id ? { lenderId: selectedLender.id } : {}),
+                  ...(selectedLender?.publicId || selectedLender?.id
+                    ? { lenderId: selectedLender.publicId || selectedLender.id }
+                    : {}),
                   currentStep,
-                  personalDetails,
-                  incomeAndAssets: incomeAssets,
-                  expensesLiabilities: expenseLiabilities,
-                  needsObjectives,
+                  personalDetails: buildPersonalDetailsPayload(),
+                  incomeAndAssets: buildIncomeAssetsPayload(),
+                  expensesLiabilities: buildExpensesLiabilitiesPayload(),
+                  needsObjectives: buildNeedsObjectivesPayload(),
                 });
-                if (res?.data?.id || res?.data?.draftId) {
-                  setDraftId(res.data.id || res.data.draftId);
+                if (res?.data?.draftPublicId || res?.data?.id || res?.data?.draftId) {
+                  setDraftId(res.data.draftPublicId || res.data.id || res.data.draftId);
                 }
                 toast.success("Scenario saved as draft.");
               } catch (err) {
@@ -750,10 +857,11 @@ function CreateScenarioContent() {
         onSubmit={async () => {
           setIsSubmitting(true);
           try {
-            if (selectedLender?.id && selectedCategoryId) {
+            const activeLenderId = selectedLender?.publicId || selectedLender?.id;
+            if (activeLenderId && selectedCategoryId) {
               await saveScenarioStep(6, {
                 ...(draftId ? { draftId } : {}),
-                lenderId: selectedLender.id,
+                lenderId: activeLenderId,
                 loanCategoryId: selectedCategoryId,
               });
             }
@@ -764,6 +872,7 @@ function CreateScenarioContent() {
             setShowSubmitModal(false);
             setCreatedScenario({
               code:
+                res?.data?.scenarioSerialNumber ||
                 res?.data?.scenarioCode ||
                 res?.data?.code ||
                 `SCN ${res?.data?.id || 1025}`,

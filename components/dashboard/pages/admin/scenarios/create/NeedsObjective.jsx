@@ -57,31 +57,31 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
               <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200 w-full">
                 <button
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
-                    data.financialExperience === "Low"
+                    data.financialExperience === "low" || data.financialExperience === "Low"
                       ? "bg-[#596df2] text-white"
                       : "text-text-primary hover:bg-gray-50 border-r border-gray-200"
                   }`}
-                  onClick={setToggle("financialExperience", "Low")}
+                  onClick={setToggle("financialExperience", "low")}
                 >
                   Low
                 </button>
                 <button
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
-                    data.financialExperience === "Medium"
+                    data.financialExperience === "medium" || data.financialExperience === "Medium"
                       ? "bg-[#596df2] text-white"
                       : "text-text-primary hover:bg-gray-50 border-r border-gray-200"
                   }`}
-                  onClick={setToggle("financialExperience", "Medium")}
+                  onClick={setToggle("financialExperience", "medium")}
                 >
                   Medium
                 </button>
                 <button
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
-                    data.financialExperience === "High"
+                    data.financialExperience === "high" || data.financialExperience === "High"
                       ? "bg-[#596df2] text-white"
                       : "text-text-primary hover:bg-gray-50"
                   }`}
-                  onClick={setToggle("financialExperience", "High")}
+                  onClick={setToggle("financialExperience", "high")}
                 >
                   High
                 </button>

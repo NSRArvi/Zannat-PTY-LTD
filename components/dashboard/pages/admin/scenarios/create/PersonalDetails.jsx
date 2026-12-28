@@ -55,8 +55,8 @@ export default function PersonalDetails({
                   onChange={set("loanType")}
                 >
                   <option value="" disabled>Select</option>
-                  <option>Owner Occupier</option>
-                  <option>Investment</option>
+                  <option value="ownerOccupier">Owner Occupier</option>
+                  <option value="investment">Investment</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -70,8 +70,10 @@ export default function PersonalDetails({
                 >
                 
                   <option value="" disabled>Select</option>
-                  <option>Citizen</option>
-                  <option>Permanent Resident</option>
+                  <option value="citizen">Citizen</option>
+                  <option value="permanentResident">Permanent Resident</option>
+                  <option value="temporaryResident">Temporary Resident</option>
+                  <option value="foreignNational">Foreign National</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -84,8 +86,10 @@ export default function PersonalDetails({
                   onChange={set("applyingAs")}
                 >
                   <option value="" disabled>Select</option>
-                  <option>Customer for himself</option>
-                  <option>Joint Application</option>
+                  <option value="myself">Customer for himself</option>
+                  <option value="joint">Joint Application</option>
+                  <option value="company">Company</option>
+                  <option value="trust">Trust</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -276,9 +280,11 @@ export default function PersonalDetails({
                   onChange={set("currentAddressStatus")}
                 >
                   <option value="" disabled>Select</option>
-                  <option>Renting</option>
-                  <option>Own</option>
-                  <option>Living with Parents</option>
+                  <option value="renting">Renting</option>
+                  <option value="ownOutright">Own Outright</option>
+                  <option value="mortgaged">Mortgaged</option>
+                  <option value="livingWithParents">Living with Parents</option>
+                  <option value="other">Other</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -341,9 +347,11 @@ export default function PersonalDetails({
                   onChange={set("previousAddressStatus")}
                 >
                   <option value="" disabled>Select</option>
-                  <option>Renting</option>
-                  <option>Own</option>
-                  <option>Living with Parents</option>
+                  <option value="renting">Renting</option>
+                  <option value="ownOutright">Own Outright</option>
+                  <option value="mortgaged">Mortgaged</option>
+                  <option value="livingWithParents">Living with Parents</option>
+                  <option value="other">Other</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -393,9 +401,12 @@ export default function PersonalDetails({
                   onChange={set("maritalStatus")}
                 >
                   <option value="" disabled>Select</option>
-                  <option>Single</option>
-                  <option>Married</option>
-                  <option>Divorced</option>
+                  <option value="single">Single</option>
+                  <option value="married">Married</option>
+                  <option value="deFacto">De Facto</option>
+                  <option value="divorced">Divorced</option>
+                  <option value="separated">Separated</option>
+                  <option value="widowed">Widowed</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -408,11 +419,11 @@ export default function PersonalDetails({
                   onChange={set("dependents")}
                 >
                   <option value="" disabled>Select</option>
-                  <option>0</option>
-                  <option>1</option>
-                  <option>2</option>
-                  <option>3</option>
-                  <option>4+</option>
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4+</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>

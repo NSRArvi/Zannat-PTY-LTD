@@ -240,12 +240,12 @@ export default function ScenariosTable({ scenarios = [], isLoading = false }) {
                         <span>Resume Draft</span>
                       </Link>
                     ) : (
-                      <button
-                        type="button"
-                        className="text-text-primary hover:text-text-dark p-1 cursor-pointer"
+                      <Link
+                        href={`/dashboard/scenarios/${row.publicId || row.id}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#c7d2fe] bg-white hover:bg-[#f8faff] text-primary text-xs font-semibold transition-colors"
                       >
-                        <MoreHorizontal className="w-5 h-5" />
-                      </button>
+                        <span>View</span>
+                      </Link>
                     )}
                   </td>
                 </tr>

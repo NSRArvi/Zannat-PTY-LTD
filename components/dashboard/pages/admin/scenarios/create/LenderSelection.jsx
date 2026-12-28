@@ -9,7 +9,7 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
-import { getPublicLenders } from "@/lib/api/loanScenarios";
+import { getScenarioLenders } from "@/lib/api/loanScenarios";
 
 function getLenderBadge(name = "") {
   const upper = name.toUpperCase();
@@ -43,8 +43,11 @@ export default function LenderSelection({
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setIsLoading(true);
       try {
-        const res = await getPublicLenders();
+        const res = await getScenarioLenders(
+          selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}
+        );
         if (cancelled) return;
         const list = Array.isArray(res?.data)
           ? res.data
@@ -59,7 +62,7 @@ export default function LenderSelection({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedCategoryId]);
 
   const allProductNames = useMemo(() => {
     const set = new Set();

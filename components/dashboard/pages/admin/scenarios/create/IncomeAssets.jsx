@@ -23,9 +23,12 @@ export default function IncomeAssets({ data, errors = {}, onChange }) {
                     onChange={set("employmentStatus")}
                   >
                     <option value="" disabled>Select</option>
-                    <option>Full Time</option>
-                    <option>Part Time</option>
-                    <option>Self Employed</option>
+                    <option value="fullTime">Full Time</option>
+                    <option value="partTime">Part Time</option>
+                    <option value="casual">Casual</option>
+                    <option value="selfEmployed">Self Employed</option>
+                    <option value="unemployed">Unemployed</option>
+                    <option value="retired">Retired</option>
                   </select>
                   <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>

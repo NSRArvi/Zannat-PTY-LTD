@@ -7,10 +7,12 @@ export default function Steps({ currentStep = 1 }) {
     { id: 3, label: "Expense & Liabilities" },
     { id: 4, label: "Needs & Objectives" },
     { id: 5, label: "Documents" },
+    { id: 6, label: "Lender" },
   ];
 
   return (
-    <div className="flex items-center mb-8">
+    <div className="overflow-x-auto pb-2 mb-6">
+      <div className="flex items-center min-w-[780px]">
       {steps.map((step, index) => {
         const isActive = step.id === currentStep;
         const isDone = step.id < currentStep;
@@ -38,11 +40,12 @@ export default function Steps({ currentStep = 1 }) {
               </span>
             </div>
             {index < steps.length - 1 && (
-              <div className="flex-1 h-px bg-gray-200 mx-6" />
+              <div className="flex-1 h-px bg-gray-200 mx-4" />
             )}
           </div>
         );
       })}
+      </div>
     </div>
   );
 }

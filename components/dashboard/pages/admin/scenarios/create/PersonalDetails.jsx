@@ -1,7 +1,35 @@
+import { useState } from "react";
+import Link from "next/link";
 import FormField, { inputClass } from "./FormField";
-import { Calendar, MapPin, ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Search,
+  Workflow,
+} from "lucide-react";
 
-export default function PersonalDetails({ data, errors = {}, onChange }) {
+function getInitials(name = "") {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+export default function PersonalDetails({
+  data,
+  errors = {},
+  onChange,
+  existingCustomer,
+  isSearchingCustomer,
+  onEmailSearch,
+  onQuerySearch,
+}) {
+  const [customerQuery, setCustomerQuery] = useState("");
   const set = (field) => (e) => onChange({ ...data, [field]: e.target.value });
 
   return (
@@ -40,6 +68,7 @@ export default function PersonalDetails({ data, errors = {}, onChange }) {
                   value={data.citizenshipStatus}
                   onChange={set("citizenshipStatus")}
                 >
+                
                   <option value="" disabled>Select</option>
                   <option>Citizen</option>
                   <option>Permanent Resident</option>
@@ -66,11 +95,28 @@ export default function PersonalDetails({ data, errors = {}, onChange }) {
       </div>
 
       {/* Personal Information */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-6">
-        <h3 className="text-lg font-bold text-text-dark mb-4">
-          Personal Information
-        </h3>
-        <div className="bg-[#f8f9fa] rounded-2xl border border-gray-100 p-5">
+      <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-text-dark">
+            Personal Information
+          </h3>
+
+          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3.5 py-2 w-full sm:w-72">
+            <Search className="w-4 h-4 text-text-primary shrink-0" />
+            <input
+              type="text"
+              value={customerQuery}
+              onChange={(e) => {
+                setCustomerQuery(e.target.value);
+                onQuerySearch?.(e.target.value);
+              }}
+              placeholder="Search by customer name..."
+              className="w-full text-sm text-text-dark placeholder:text-text-primary outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="bg-[#f8f9fa] rounded-2xl border border-gray-100 p-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <FormField label="Full Name" required error={errors.fullName}>
               <input
@@ -85,7 +131,11 @@ export default function PersonalDetails({ data, errors = {}, onChange }) {
                 type="email"
                 className={`${inputClass} ${errors.email ? "border-red-500" : ""}`}
                 value={data.email}
-                onChange={set("email")}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onChange({ ...data, email: val });
+                  onEmailSearch?.(val);
+                }}
                 placeholder="Sarah.johnson@gmail.com"
               />
             </FormField>
@@ -101,17 +151,100 @@ export default function PersonalDetails({ data, errors = {}, onChange }) {
               </div>
             </FormField>
             <FormField label="Date of Birth" required error={errors.dob}>
-              <div className="relative">
-                <input
-                  className={`${inputClass} ${errors.dob ? "border-red-500" : ""}`}
-                  value={data.dob}
-                  onChange={set("dob")}
-                  placeholder="12/12/2000"
-                />
-                <Calendar className="w-4 h-4 text-text-primary absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <input
+                type="date"
+                className={`${inputClass} ${errors.dob ? "border-red-500" : ""}`}
+                value={data.dob}
+                onChange={set("dob")}
+              />
             </FormField>
           </div>
+
+          {isSearchingCustomer && (
+            <p className="text-xs text-text-primary">
+              Checking existing customer...
+            </p>
+          )}
+
+          {existingCustomer && (
+            <div className="bg-white border border-[#c7d2fe] rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[#e4e5fc] text-primary font-bold text-sm flex items-center justify-center shrink-0">
+                    {getInitials(existingCustomer.fullName)}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-primary text-sm sm:text-base">
+                        {existingCustomer.fullName}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#4f6bf5] text-white text-[11px] font-semibold">
+                        Existing Customer
+                      </span>
+                    </div>
+                    <p className="text-xs text-text-primary mt-0.5">
+                      {existingCustomer.email}
+                      {existingCustomer.phone
+                        ? ` · ${existingCustomer.phone}`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href="/dashboard/scenarios"
+                  className="px-4 py-2 rounded-xl border border-[#c7d2fe] bg-white hover:bg-[#f8faff] text-primary text-xs font-semibold transition-colors self-start sm:self-auto"
+                >
+                  See All Scenarios
+                </Link>
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                <p className="text-xs font-medium text-text-primary flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>
+                    Previous Scenario(
+                    {existingCustomer.previousScenariosCount ??
+                      existingCustomer.previousScenarios?.length ??
+                      0}
+                    )
+                  </span>
+                </p>
+
+                {Array.isArray(existingCustomer.previousScenarios) &&
+                  existingCustomer.previousScenarios.length > 0 && (
+                    <div className="space-y-2">
+                      {existingCustomer.previousScenarios.map((scn, idx) => (
+                        <div
+                          key={scn.id || idx}
+                          className="flex flex-wrap items-center justify-between gap-3 bg-[#f8f9fa] rounded-xl px-4 py-2.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 font-bold text-text-dark">
+                            <Workflow className="w-4 h-4 text-primary" />
+                            <span>{scn.scenarioCode || `SCN ${scn.id}`}</span>
+                          </div>
+                          <span className="text-text-dark font-medium">
+                            {scn.loanCategory?.name || scn.loanType || "Home Loan"}
+                          </span>
+                          <span className="font-semibold text-text-dark">
+                            {scn.loanAmount
+                              ? `AUD ${Number(scn.loanAmount).toLocaleString()}`
+                              : "—"}
+                          </span>
+                          <span className="font-semibold text-text-dark">
+                            {scn.lender?.name || scn.lenderName || "—"}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#818cf8] text-white font-semibold">
+                            {scn.status || "In Progress"}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-text-primary" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -169,15 +302,12 @@ export default function PersonalDetails({ data, errors = {}, onChange }) {
               />
             </FormField>
             <FormField label="Starting Date of Living on Current Address" required error={errors.currentLivingDate}>
-              <div className="relative">
-                <input
-                  className={`${inputClass} ${errors.currentLivingDate ? "border-red-500" : ""}`}
-                  value={data.currentLivingDate}
-                  onChange={set("currentLivingDate")}
-                  placeholder="12/10/2025"
-                />
-                <Calendar className="w-4 h-4 text-text-primary absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <input
+                type="date"
+                className={`${inputClass} ${errors.currentLivingDate ? "border-red-500" : ""}`}
+                value={data.currentLivingDate}
+                onChange={set("currentLivingDate")}
+              />
             </FormField>
           </div>
         </div>
@@ -237,15 +367,12 @@ export default function PersonalDetails({ data, errors = {}, onChange }) {
               />
             </FormField>
             <FormField label="Starting Date of Living on Previous Address" required error={errors.previousLivingDate}>
-              <div className="relative">
-                <input
-                  className={`${inputClass} ${errors.previousLivingDate ? "border-red-500" : ""}`}
-                  value={data.previousLivingDate}
-                  onChange={set("previousLivingDate")}
-                  placeholder="12/10/2025"
-                />
-                <Calendar className="w-4 h-4 text-text-primary absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <input
+                type="date"
+                className={`${inputClass} ${errors.previousLivingDate ? "border-red-500" : ""}`}
+                value={data.previousLivingDate}
+                onChange={set("previousLivingDate")}
+              />
             </FormField>
           </div>
         </div>

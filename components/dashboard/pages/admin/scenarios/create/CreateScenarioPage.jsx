@@ -1,15 +1,38 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, ChevronDown, Info } from "lucide-react";
 import Steps from "./Steps";
 import PersonalDetails from "./PersonalDetails";
 import IncomeAssets from "./IncomeAssets";
 import ExpenseLiabilities from "./ExpenseLiabilities";
 import NeedsObjective from "./NeedsObjective";
 import Documents from "./Documents";
+import LenderSelection from "./LenderSelection";
+import {
+  LeaveWithoutSavingModal,
+  ScenarioCreatedSuccess,
+  SubmitScenarioModal,
+} from "./ScenarioModals";
+import { useToast } from "@/components/ui/ToastProvider";
+import {
+  deleteScenarioDocument,
+  findOrCreateScenarioCustomer,
+  getPublicLoanCategories,
+  getScenarioDraft,
+  saveScenarioDraft,
+  saveScenarioStep,
+  searchScenarioCustomers,
+  submitScenario,
+  uploadScenarioDocument,
+} from "@/lib/api/loanScenarios";
 
-export default function CreateScenarioPage() {
+function CreateScenarioContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlDraftId = searchParams?.get("draftId");
+  const { toast } = useToast();
   const [personalDetails, setPersonalDetails] = useState({
     loanAmount: "",
     loanType: "",
@@ -83,13 +106,143 @@ export default function CreateScenarioPage() {
   const [documents, setDocuments] = useState({
     driverLicenseFront: null,
     driverLicenseRear: null,
-    medicarePassport: null,
+    medicareOrPassport: null,
     lastPayslip: null,
     secondLastPayslip: null,
   });
 
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState({});
+  const [draftId, setDraftId] = useState(null);
+  const [customerId, setCustomerId] = useState(null);
+  const [existingCustomer, setExistingCustomer] = useState(null);
+  const [isSearchingCustomer, setIsSearchingCustomer] = useState(false);
+  const searchTimerRef = useRef(null);
+  const [selectedLender, setSelectedLender] = useState(null);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [loanCategories, setLoanCategories] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getPublicLoanCategories();
+        if (cancelled) return;
+        const list = Array.isArray(res?.data)
+          ? res.data
+          : res?.data?.categories || res?.data?.items || [];
+        setLoanCategories(list);
+        if (list.length > 0) {
+          setSelectedCategoryId((prev) => prev || list[0].id);
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [consent, setConsent] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [createdScenario, setCreatedScenario] = useState(null);
+  const [uploadingField, setUploadingField] = useState(null);
+
+  useEffect(() => {
+    if (!urlDraftId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getScenarioDraft({ draftId: urlDraftId });
+        if (cancelled || !res?.data) return;
+        const d = res.data;
+        setDraftId(d.id || d.draftId || urlDraftId);
+        if (d.loanCategoryId) setSelectedCategoryId(d.loanCategoryId);
+        if (d.currentStep) setCurrentStep(Number(d.currentStep));
+        if (d.personalDetails) {
+          const pd = d.personalDetails.personalDetails || d.personalDetails;
+          setPersonalDetails((prev) => ({ ...prev, ...pd }));
+        }
+        if (d.incomeAndAssets) {
+          setIncomeAssets((prev) => ({ ...prev, ...d.incomeAndAssets }));
+        }
+        if (d.expensesLiabilities) {
+          setExpenseLiabilities((prev) => ({
+            ...prev,
+            ...d.expensesLiabilities,
+          }));
+        }
+        if (d.needsObjectives) {
+          setNeedsObjectives((prev) => ({ ...prev, ...d.needsObjectives }));
+        }
+        if (d.documents && typeof d.documents === "object") {
+          if (Array.isArray(d.documents)) {
+            const docMap = {};
+            d.documents.forEach((doc) => {
+              if (doc?.documentType) docMap[doc.documentType] = doc;
+            });
+            setDocuments((prev) => ({ ...prev, ...docMap }));
+          } else {
+            setDocuments((prev) => ({ ...prev, ...d.documents }));
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          toast.error(err?.message || "Failed to load scenario draft.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [urlDraftId, toast]);
+
+  const handleUploadDocument = async (documentType, file) => {
+    setUploadingField(documentType);
+    try {
+      const res = await uploadScenarioDocument({
+        documentType,
+        file,
+        ...(draftId ? { draftId } : {}),
+      });
+      if (res?.data?.draftId) {
+        setDraftId(res.data.draftId);
+      }
+      setDocuments((prev) => ({
+        ...prev,
+        [documentType]: res?.data?.document ||
+          res?.data || {
+            documentType,
+            originalFileName: file.name,
+            fileSize: file.size,
+          },
+      }));
+      setErrors((prev) => ({ ...prev, [documentType]: undefined }));
+      toast.success("Document uploaded.");
+    } catch (err) {
+      toast.error(err?.message || "Failed to upload document.");
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
+  const handleDeleteDocument = async (documentType) => {
+    try {
+      await deleteScenarioDocument(
+        documentType,
+        draftId ? { draftId } : {}
+      );
+      setDocuments((prev) => ({ ...prev, [documentType]: null }));
+      toast.success("Document removed.");
+    } catch (err) {
+      toast.error(err?.message || "Failed to remove document.");
+    }
+  };
 
   const validateStep = () => {
     const newErrors = {};
@@ -204,8 +357,8 @@ export default function CreateScenarioPage() {
         newErrors.driverLicenseFront = "Required field";
       if (!documents.driverLicenseRear)
         newErrors.driverLicenseRear = "Required field";
-      if (!documents.medicarePassport)
-        newErrors.medicarePassport = "Required field";
+      if (!documents.medicareOrPassport)
+        newErrors.medicareOrPassport = "Required field";
       if (!documents.lastPayslip) newErrors.lastPayslip = "Required field";
       if (!documents.secondLastPayslip)
         newErrors.secondLastPayslip = "Required field";
@@ -215,10 +368,122 @@ export default function CreateScenarioPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleNext = () => {
-    if (validateStep()) {
-      setCurrentStep((prev) => Math.min(5, prev + 1));
+  const triggerCustomerSearch = (params) => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(async () => {
+      setIsSearchingCustomer(true);
+      try {
+        const res = await searchScenarioCustomers(params);
+        if (res?.exists && res?.data) {
+          const c = res.data;
+          setExistingCustomer(c);
+          setCustomerId(c.id);
+          setPersonalDetails((prev) => ({
+            ...prev,
+            fullName: c.fullName || prev.fullName,
+            email: c.email || prev.email,
+            phone: c.phone || prev.phone,
+            dob: c.dob ? c.dob.slice(0, 10) : prev.dob,
+          }));
+        } else {
+          setExistingCustomer(null);
+          setCustomerId(null);
+        }
+      } catch {
+        setExistingCustomer(null);
+        setCustomerId(null);
+      } finally {
+        setIsSearchingCustomer(false);
+      }
+    }, 450);
+  };
+
+  const handleEmailSearch = (emailVal) => {
+    const trimmed = emailVal.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setExistingCustomer(null);
+      setCustomerId(null);
+      return;
+    }
+    triggerCustomerSearch({ email: trimmed });
+  };
+
+  const handleQuerySearch = (qVal) => {
+    const trimmed = qVal.trim();
+    if (trimmed.length < 2) return;
+    triggerCustomerSearch({ q: trimmed });
+  };
+
+  const ensureCustomerId = async () => {
+    if (customerId) return customerId;
+    if (!personalDetails.email?.trim() || !personalDetails.fullName?.trim()) {
+      return null;
+    }
+    const res = await findOrCreateScenarioCustomer({
+      fullName: personalDetails.fullName.trim(),
+      email: personalDetails.email.trim(),
+      phone: personalDetails.phone?.trim() || "",
+      dob: personalDetails.dob || undefined,
+      countryId: 14,
+      countryCode: "+61",
+    });
+    const cid = res?.data?.id || res?.data?.customer?.id || null;
+    if (cid) setCustomerId(cid);
+    return cid;
+  };
+
+  const handleNext = async () => {
+    if (!validateStep()) return;
+
+    setIsSubmitting(true);
+    try {
+      let activeCustomerId = customerId;
+      if (currentStep === 1) {
+        activeCustomerId = await ensureCustomerId();
+        const res = await saveScenarioStep(1, {
+          ...(draftId ? { draftId } : {}),
+          ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
+          ...(selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}),
+          personalDetails,
+        });
+        if (res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftId || res.data.id);
+        }
+      } else if (currentStep === 2) {
+        const res = await saveScenarioStep(2, {
+          ...(draftId ? { draftId } : {}),
+          ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
+          incomeAndAssets: incomeAssets,
+        });
+        if (res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftId || res.data.id);
+        }
+      } else if (currentStep === 3) {
+        const res = await saveScenarioStep(3, {
+          ...(draftId ? { draftId } : {}),
+          ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
+          expensesLiabilities: expenseLiabilities,
+        });
+        if (res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftId || res.data.id);
+        }
+      } else if (currentStep === 4) {
+        const res = await saveScenarioStep(4, {
+          ...(draftId ? { draftId } : {}),
+          ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
+          needsObjectives,
+        });
+        if (res?.data?.draftId || res?.data?.id) {
+          setDraftId(res.data.draftId || res.data.id);
+        }
+      }
+
+      setCurrentStep((prev) => Math.min(6, prev + 1));
       setErrors({});
+    } catch (err) {
+      toast.error(err?.message || `Failed to save step ${currentStep}.`);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -249,8 +514,69 @@ export default function CreateScenarioPage() {
     return "Next Step";
   };
 
+  if (createdScenario) {
+    return (
+      <ScenarioCreatedSuccess
+        scenarioCode={createdScenario.code}
+        customerName={personalDetails.fullName || "Customer"}
+        loanType={
+          selectedProduct?.loanCategory?.name ||
+          selectedProduct?.name ||
+          "Home Loan"
+        }
+        lenderName={selectedLender?.name}
+        productName={
+          selectedProduct?.loanCategory?.name || selectedProduct?.name
+        }
+        amount={personalDetails.loanAmount}
+        onCreateAnother={() => {
+          setCreatedScenario(null);
+          setCurrentStep(1);
+          setDraftId(null);
+          setSelectedLender(null);
+          setSelectedProduct(null);
+          setSelectedCategoryId(null);
+        }}
+      />
+    );
+  }
+
   return (
     <div>
+      {/* Top Select Loan Type Card */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div className="lg:col-span-8">
+          <label className="block text-xs font-semibold text-text-dark mb-1.5">
+            Select Loan Type<span className="text-red-500 ml-0.5">*</span>
+          </label>
+          <div className="relative">
+            <select
+              value={selectedCategoryId || ""}
+              onChange={(e) => setSelectedCategoryId(Number(e.target.value))}
+              className="appearance-none w-full bg-[#f8f9fa] border border-gray-200 rounded-xl pl-4 pr-10 py-3 text-sm font-medium text-text-dark outline-none cursor-pointer focus:border-primary"
+            >
+              <option value="" disabled>
+                Select Loan Type
+              </option>
+              {loanCategories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name || cat.title}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-text-dark absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+        </div>
+
+        <div className="lg:col-span-4 bg-[#eef4ff] border border-blue-100 rounded-xl p-4 flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-xs text-text-primary leading-relaxed">
+            The information you provide will help us match the best lenders and
+            products for your customer
+          </p>
+        </div>
+      </div>
+
       <Steps currentStep={currentStep} />
 
       {currentStep === 1 && (
@@ -259,6 +585,10 @@ export default function CreateScenarioPage() {
             data={personalDetails}
             errors={errors}
             onChange={setPersonalDetails}
+            existingCustomer={existingCustomer}
+            isSearchingCustomer={isSearchingCustomer}
+            onEmailSearch={handleEmailSearch}
+            onQuerySearch={handleQuerySearch}
           />
         </div>
       )}
@@ -295,45 +625,192 @@ export default function CreateScenarioPage() {
 
       {currentStep === 5 && (
         <div className="w-full mt-8">
-          <Documents data={documents} errors={errors} onChange={setDocuments} />
+          <Documents
+            data={documents}
+            errors={errors}
+            onChange={setDocuments}
+            onUpload={handleUploadDocument}
+            onDelete={handleDeleteDocument}
+            uploadingField={uploadingField}
+          />
+        </div>
+      )}
+
+      {currentStep === 6 && (
+        <div className="w-full mt-8">
+          <LenderSelection
+            selectedLenderId={selectedLender?.id}
+            selectedCategoryId={selectedCategoryId}
+            onSelect={({ lender, product, loanCategoryId }) => {
+              setSelectedLender(lender);
+              setSelectedProduct(product);
+              setSelectedCategoryId(loanCategoryId);
+            }}
+          />
         </div>
       )}
 
       <div className="flex items-center justify-between mt-8">
         <button
-          onClick={handleBack}
-          disabled={currentStep === 1}
-          className={`flex items-center gap-2 border border-gray-200 text-text-dark font-semibold px-5 py-3 rounded-xl transition-colors ${
-            currentStep === 1
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:bg-gray-50"
-          }`}
+          type="button"
+          onClick={() => {
+            if (currentStep === 1) {
+              setShowLeaveModal(true);
+            } else {
+              handleBack();
+            }
+          }}
+          className="flex items-center gap-2 border border-gray-200 text-text-dark font-semibold px-5 py-3 rounded-xl transition-colors hover:bg-gray-50 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />{" "}
           {currentStep === 1 ? "Cancel" : "Previous"}
         </button>
         <div className="flex items-center gap-3">
-          <button className="border border-primary text-primary font-semibold px-5 py-3 rounded-xl hover:bg-primary/5 transition-colors">
-            Save as Draft
+          <button
+            type="button"
+            disabled={isSavingDraft}
+            onClick={async () => {
+              setIsSavingDraft(true);
+              try {
+                const cid = await ensureCustomerId();
+                const res = await saveScenarioDraft({
+                  ...(draftId ? { draftId } : {}),
+                  ...(cid ? { customerId: cid } : {}),
+                  ...(selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}),
+                  ...(selectedLender?.id ? { lenderId: selectedLender.id } : {}),
+                  currentStep,
+                  personalDetails,
+                  incomeAndAssets: incomeAssets,
+                  expensesLiabilities: expenseLiabilities,
+                  needsObjectives,
+                });
+                if (res?.data?.id || res?.data?.draftId) {
+                  setDraftId(res.data.id || res.data.draftId);
+                }
+                toast.success("Scenario saved as draft.");
+              } catch (err) {
+                toast.error(err?.message || "Failed to save draft.");
+              } finally {
+                setIsSavingDraft(false);
+              }
+            }}
+            className="border border-primary text-primary font-semibold px-5 py-3 rounded-xl hover:bg-primary/5 transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {isSavingDraft ? "Saving..." : "Save as Draft"}
           </button>
 
-          {currentStep < 5 ? (
+          {currentStep < 6 ? (
             <button
+              type="button"
               onClick={handleNext}
-              className="flex items-center gap-2 bg-[#596df2] text-white font-semibold px-5 py-3 rounded-xl hover:bg-[#4b5cdc] transition-colors"
+              className="flex items-center gap-2 bg-[#596df2] text-white font-semibold px-5 py-3 rounded-xl hover:bg-[#4b5cdc] transition-colors cursor-pointer"
             >
-              {getNextText()} <ArrowRight className="w-4 h-4" />
+              {currentStep === 5 ? "Next Select Lender" : getNextText()}{" "}
+              <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
             <button
-              onClick={handleSubmit}
-              className="flex items-center gap-2 bg-[#596df2] text-white font-semibold px-5 py-3 rounded-xl hover:bg-[#4b5cdc] transition-colors"
+              type="button"
+              onClick={() => {
+                if (!selectedLender) {
+                  toast.error("Please select a lender and product first.");
+                  return;
+                }
+                setShowSubmitModal(true);
+              }}
+              className="flex items-center gap-2 bg-[#596df2] text-white font-semibold px-5 py-3 rounded-xl hover:bg-[#4b5cdc] transition-colors cursor-pointer"
             >
               Create Scenario <ArrowRight className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
+
+      {/* Submit Confirmation Modal */}
+      <SubmitScenarioModal
+        isOpen={showSubmitModal}
+        customerName={personalDetails.fullName}
+        loanType={
+          selectedProduct?.loanCategory?.name ||
+          selectedProduct?.name ||
+          "Home Loan"
+        }
+        loanAmount={personalDetails.loanAmount}
+        homeLoanType={personalDetails.loanType}
+        lenderName={selectedLender?.name}
+        productName={
+          selectedProduct?.loanCategory?.name || selectedProduct?.name
+        }
+        uploadedDocsCount={Object.values(documents).filter(Boolean).length}
+        totalDocsCount={5}
+        consent={consent}
+        onConsentChange={setConsent}
+        onClose={() => setShowSubmitModal(false)}
+        isSubmitting={isSubmitting}
+        onSubmit={async () => {
+          setIsSubmitting(true);
+          try {
+            if (selectedLender?.id && selectedCategoryId) {
+              await saveScenarioStep(6, {
+                ...(draftId ? { draftId } : {}),
+                lenderId: selectedLender.id,
+                loanCategoryId: selectedCategoryId,
+              });
+            }
+            const res = await submitScenario({
+              ...(draftId ? { draftId } : {}),
+              clientConsentConfirmed: consent,
+            });
+            setShowSubmitModal(false);
+            setCreatedScenario({
+              code:
+                res?.data?.scenarioCode ||
+                res?.data?.code ||
+                `SCN ${res?.data?.id || 1025}`,
+            });
+            toast.success("Scenario created successfully!");
+          } catch (err) {
+            toast.error(err?.message || "Failed to submit scenario.");
+          } finally {
+            setIsSubmitting(false);
+          }
+        }}
+      />
+
+      {/* Leave Without Saving Modal */}
+      <LeaveWithoutSavingModal
+        isOpen={showLeaveModal}
+        onStay={() => setShowLeaveModal(false)}
+        onLeave={() => router.push("/dashboard/scenarios")}
+        isSaving={isSavingDraft}
+        onSaveDraft={async () => {
+          setIsSavingDraft(true);
+          try {
+            await saveScenarioDraft({
+              ...(draftId ? { draftId } : {}),
+              currentStep,
+              personalDetails,
+              incomeAndAssets: incomeAssets,
+              expensesLiabilities: expenseLiabilities,
+              needsObjectives,
+            });
+            toast.success("Draft saved.");
+            router.push("/dashboard/scenarios");
+          } catch (err) {
+            toast.error(err?.message || "Failed to save draft.");
+          } finally {
+            setIsSavingDraft(false);
+          }
+        }}
+      />
     </div>
+  );
+}
+
+export default function CreateScenarioPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-text-primary">Loading...</div>}>
+      <CreateScenarioContent />
+    </Suspense>
   );
 }

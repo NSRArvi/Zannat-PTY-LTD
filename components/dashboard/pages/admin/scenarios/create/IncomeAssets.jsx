@@ -62,15 +62,12 @@ export default function IncomeAssets({ data, errors = {}, onChange }) {
               </div>
             </FormField>
             <FormField label="Starting Date of The Job" required error={errors.jobStartDate}>
-              <div className="relative">
-                <input
-                  className={`${inputClass} ${errors.jobStartDate ? "border-red-500" : ""}`}
-                  value={data.jobStartDate}
-                  onChange={set("jobStartDate")}
-                  placeholder="10/12/2024"
-                />
-                <Calendar className="w-4 h-4 text-text-primary absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <input
+                type="date"
+                className={`${inputClass} ${errors.jobStartDate ? "border-red-500" : ""}`}
+                value={data.jobStartDate}
+                onChange={set("jobStartDate")}
+              />
             </FormField>
           </div>
 
@@ -165,15 +162,12 @@ export default function IncomeAssets({ data, errors = {}, onChange }) {
                   </div>
                 </FormField>
                 <FormField label="Starting Date of The Job" required error={errors.otherJobStartDate}>
-                  <div className="relative">
-                    <input
-                      className={`${inputClass} ${errors.otherJobStartDate ? "border-red-500" : ""}`}
-                      value={data.otherJobStartDate}
-                      onChange={set("otherJobStartDate")}
-                      placeholder="10/12/2024"
-                    />
-                    <Calendar className="w-4 h-4 text-text-primary absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <input
+                    type="date"
+                    className={`${inputClass} ${errors.otherJobStartDate ? "border-red-500" : ""}`}
+                    value={data.otherJobStartDate}
+                    onChange={set("otherJobStartDate")}
+                  />
                 </FormField>
               </div>
             )}

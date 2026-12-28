@@ -1,181 +1,92 @@
 "use client";
+
 import { useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import Link from "next/link";
+import { Edit3, MoreHorizontal } from "lucide-react";
 
-export default function ScenariosTable() {
-  const scenarios = [
-    {
-      id: "SCN 1024",
-      customer: "Md. Jaequb Rahman",
-      email: "jaequb09@gmail.com",
-      loanType: "Home Loan",
-      amount: "620,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-[#004165]",
-      lenderInitials: "ANZ",
-      status: "In Progress",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1023",
-      customer: "Arifur Sheikh",
-      email: "arifur@gmail.com",
-      loanType: "Refinance",
-      amount: "480,000$",
-      lender: "NAB",
-      lenderBg: "bg-black",
-      lenderInitials: "N",
-      status: "Submitted",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1022",
-      customer: "Emma Watson",
-      email: "emma@gmail.com",
-      loanType: "Home Loan",
-      amount: "750,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-white border border-gray-200",
-      lenderInitials: "W",
-      lenderText: "text-[#da1710]",
-      status: "Approved",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1024",
-      customer: "Md. Jaequb Rahman",
-      email: "jaequb09@gmail.com",
-      loanType: "Home Loan",
-      amount: "620,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-[#004165]",
-      lenderInitials: "ANZ",
-      status: "Conditional",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1023",
-      customer: "Arifur Sheikh",
-      email: "arifur@gmail.com",
-      loanType: "Refinance",
-      amount: "480,000$",
-      lender: "NAB",
-      lenderBg: "bg-black",
-      lenderInitials: "N",
-      status: "Rejected",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1022",
-      customer: "Emma Watson",
-      email: "emma@gmail.com",
-      loanType: "Home Loan",
-      amount: "750,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-white border border-gray-200",
-      lenderInitials: "W",
-      lenderText: "text-[#da1710]",
-      status: "In Progress",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1024",
-      customer: "Md. Jaequb Rahman",
-      email: "jaequb09@gmail.com",
-      loanType: "Home Loan",
-      amount: "620,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-[#004165]",
-      lenderInitials: "ANZ",
-      status: "Draft",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1023",
-      customer: "Arifur Sheikh",
-      email: "arifur@gmail.com",
-      loanType: "Refinance",
-      amount: "480,000$",
-      lender: "NAB",
-      lenderBg: "bg-black",
-      lenderInitials: "N",
-      status: "Submitted",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1022",
-      customer: "Emma Watson",
-      email: "emma@gmail.com",
-      loanType: "Home Loan",
-      amount: "750,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-white border border-gray-200",
-      lenderInitials: "W",
-      lenderText: "text-[#da1710]",
-      status: "Approved",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-    {
-      id: "SCN 1024",
-      customer: "Md. Jaequb Rahman",
-      email: "jaequb09@gmail.com",
-      loanType: "Home Loan",
-      amount: "620,000$",
-      lender: "ANZ Bank",
-      lenderBg: "bg-[#004165]",
-      lenderInitials: "ANZ",
-      status: "Rejected",
-      updated: "Today, 10:42 AM",
-      by: "Noor Washe",
-    },
-  ];
+const statusStyles = {
+  "In Progress": "bg-[#8b8cf8] text-white",
+  Submitted: "bg-[#4a6cf7] text-white",
+  Conditional: "bg-[#f5aa5c] text-white",
+  Approved: "bg-[#65cc70] text-white",
+  Rejected: "bg-[#f04658] text-white",
+  Draft: "bg-gray-200 text-text-primary",
+};
 
-  const statusStyles = {
-    "In Progress": "bg-[#8b8cf8]",
-    Submitted: "bg-[#4a6cf7]",
-    Conditional: "bg-[#f5aa5c]",
-    Approved: "bg-[#65cc70]",
-    Rejected: "bg-[#f04658]",
-    Draft: "bg-gray-200 text-text-primary",
+function normalizeStatus(raw = "") {
+  const s = raw.toLowerCase();
+  if (s === "draft") return "Draft";
+  if (s === "submitted") return "Submitted";
+  if (s === "conditional") return "Conditional";
+  if (s === "approved") return "Approved";
+  if (s === "rejected" || s === "cancelled") return "Rejected";
+  return "In Progress";
+}
+
+function getLenderBadge(name = "") {
+  const upper = name.toUpperCase();
+  if (upper.includes("ANZ")) {
+    return { bg: "bg-[#004165]", initials: "ANZ", text: "text-white" };
+  }
+  if (upper.includes("NAB")) {
+    return { bg: "bg-black", initials: "N", text: "text-white" };
+  }
+  if (upper.includes("WESTPAC")) {
+    return {
+      bg: "bg-white border border-gray-200",
+      initials: "W",
+      text: "text-[#da1710]",
+    };
+  }
+  return {
+    bg: "bg-[#4f6bf5]",
+    initials: name.slice(0, 2).toUpperCase() || "LN",
+    text: "text-white",
   };
+}
 
-  const initials = (name) =>
-    name
-      .split(" ")
-      .filter((w) => w[0] !== w[0].toLowerCase() || /^[A-Z]/.test(w))
-      .map((w) => w[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
+function formatUpdated(d) {
+  if (!d) return "—";
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return d;
+  return date.toLocaleString("en-AU", {
+    day: "2-digit",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
+function initials(name = "") {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+export default function ScenariosTable({ scenarios = [], isLoading = false }) {
   const [checked, setChecked] = useState(() => new Set());
+
   const toggleRow = (index) => {
     setChecked((prev) => {
       const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
-      } else {
-        next.add(index);
-      }
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
       return next;
     });
   };
-  const allChecked = checked.size === scenarios.length;
+
+  const allChecked =
+    scenarios.length > 0 && checked.size === scenarios.length;
   const toggleAll = () =>
     setChecked(allChecked ? new Set() : new Set(scenarios.map((_, i) => i)));
 
   return (
-    <div className="rounded-2xl border border-gray-100 overflow-hidden bg-white">
-      <table className="w-full text-left border-collapse">
+    <div className="rounded-2xl border border-gray-100 overflow-x-auto bg-white">
+      <table className="w-full text-left border-collapse min-w-[860px]">
         <thead>
           <tr className="bg-[#f8f9fa] text-text-primary text-sm font-medium">
             <th className="w-12 px-6 py-5">
@@ -193,78 +104,154 @@ export default function ScenariosTable() {
             <th className="px-2 py-5">Lender</th>
             <th className="px-2 py-5">Status</th>
             <th className="px-2 py-5">Last Update</th>
-            <th className="px-2 py-5">Actions</th>
+            <th className="px-4 py-5 text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
-          {scenarios.map((row, index) => (
-            <tr key={index} className="border-t border-gray-100">
-              <td className="px-6 py-5">
-                <input
-                  type="checkbox"
-                  checked={checked.has(index)}
-                  onChange={() => toggleRow(index)}
-                  className="w-5 h-5 rounded accent-text-dark cursor-pointer"
-                />
-              </td>
-              <td className="px-2 py-5 font-bold text-text-dark whitespace-nowrap">
-                {row.id}
-              </td>
-              <td className="px-2 py-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 shrink-0 rounded-full bg-[#e4e5fc] flex items-center justify-center text-primary font-bold text-sm">
-                    {initials(row.customer)}
-                  </div>
-                  <div>
-                    <p className="font-bold text-text-dark leading-tight">
-                      {row.customer}
-                    </p>
-                    {row.email && (
-                      <p className="text-text-primary text-xs mt-0.5">{row.email}</p>
-                    )}
-                  </div>
-                </div>
-              </td>
-              <td className="px-2 py-5 font-bold text-text-dark whitespace-nowrap">
-                {row.loanType}
-              </td>
-              <td className="px-2 py-5 font-bold text-text-dark whitespace-nowrap">
-                {row.amount}
-              </td>
-              <td className="px-2 py-5">
-                <div className="flex items-center gap-2 whitespace-nowrap">
-                  <div
-                    className={`w-8 h-8 shrink-0 rounded-md flex items-center justify-center ${row.lenderBg}`}
-                  >
-                    <span
-                      className={`text-[10px] font-bold ${row.lenderText ?? "text-white"}`}
-                    >
-                      {row.lenderInitials}
-                    </span>
-                  </div>
-                  <span className="font-bold text-text-dark">{row.lender}</span>
-                </div>
-              </td>
-              <td className="px-2 py-5">
-                <span
-                  className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap ${
-                    statusStyles[row.status] ?? "bg-gray-200"
-                  } ${row.status === "Draft" ? "" : "text-white"}`}
-                >
-                  {row.status}
-                </span>
-              </td>
-              <td className="px-2 py-5 whitespace-nowrap">
-                <p className="text-text-dark font-medium">{row.updated}</p>
-                <p className="text-text-primary text-sm">by {row.by}</p>
-              </td>
-              <td className="px-2 py-5">
-                <button className="text-text-primary hover:text-text-dark">
-                  <MoreHorizontal className="w-5 h-5" />
-                </button>
+          {isLoading ? (
+            <tr>
+              <td
+                colSpan={9}
+                className="px-6 py-12 text-center text-sm text-text-primary"
+              >
+                Loading scenarios...
               </td>
             </tr>
-          ))}
+          ) : scenarios.length === 0 ? (
+            <tr>
+              <td
+                colSpan={9}
+                className="px-6 py-12 text-center text-sm text-text-primary"
+              >
+                No scenarios found.
+              </td>
+            </tr>
+          ) : (
+            scenarios.map((row, index) => {
+              const isDraft = row.isDraft || row.status === "Draft";
+              const scenarioId =
+                row.scenarioCode ||
+                row.code ||
+                (isDraft ? `DRAFT-${row.id}` : `SCN ${row.id}`);
+              const customerName =
+                row.customer?.fullName ||
+                row.personalDetails?.fullName ||
+                row.customerName ||
+                "Unnamed Client";
+              const customerEmail =
+                row.customer?.email ||
+                row.personalDetails?.email ||
+                row.email ||
+                "";
+              const loanType =
+                row.loanCategory?.name ||
+                row.personalDetails?.loanType ||
+                row.loanType ||
+                "Home Loan";
+              const rawAmount =
+                row.loanAmount || row.personalDetails?.loanAmount || 0;
+              const amount = rawAmount
+                ? `$${Number(rawAmount).toLocaleString()}`
+                : "—";
+              const lenderName = row.lender?.name || row.lenderName || "—";
+              const lenderBadge = getLenderBadge(lenderName);
+              const statusLabel = isDraft
+                ? "Draft"
+                : normalizeStatus(row.status);
+              const updated = formatUpdated(row.updatedAt || row.createdAt);
+
+              return (
+                <tr key={`${isDraft ? "draft" : "scn"}-${row.id || index}`} className="border-t border-gray-100">
+                  <td className="px-6 py-5">
+                    <input
+                      type="checkbox"
+                      checked={checked.has(index)}
+                      onChange={() => toggleRow(index)}
+                      className="w-5 h-5 rounded accent-text-dark cursor-pointer"
+                    />
+                  </td>
+                  <td className="px-2 py-5 font-bold text-text-dark whitespace-nowrap">
+                    {scenarioId}
+                  </td>
+                  <td className="px-2 py-5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 shrink-0 rounded-full bg-[#e4e5fc] flex items-center justify-center text-primary font-semibold text-sm">
+                        {initials(customerName)}
+                      </div>
+                      <div>
+                        <p className="font-bold text-text-dark leading-tight">
+                          {customerName}
+                        </p>
+                        {customerEmail && (
+                          <p className="text-text-primary text-xs mt-0.5">
+                            {customerEmail}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-2 py-5 font-bold text-text-dark whitespace-nowrap">
+                    {loanType}
+                  </td>
+                  <td className="px-2 py-5 font-bold text-text-dark whitespace-nowrap">
+                    {amount}
+                  </td>
+                  <td className="px-2 py-5">
+                    {lenderName !== "—" ? (
+                      <div className="flex items-center gap-2 whitespace-nowrap">
+                        <div
+                          className={`w-8 h-8 shrink-0 rounded-md flex items-center justify-center ${lenderBadge.bg}`}
+                        >
+                          <span
+                            className={`text-[10px] font-bold ${lenderBadge.text}`}
+                          >
+                            {lenderBadge.initials}
+                          </span>
+                        </div>
+                        <span className="font-bold text-text-dark">
+                          {lenderName}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-text-primary">Not selected</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-5">
+                    <span
+                      className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap ${
+                        statusStyles[statusLabel] ?? "bg-gray-200 text-text-dark"
+                      }`}
+                    >
+                      {statusLabel}
+                    </span>
+                  </td>
+                  <td className="px-2 py-5 whitespace-nowrap">
+                    <p className="text-text-dark font-medium text-sm">
+                      {updated}
+                    </p>
+                  </td>
+                  <td className="px-4 py-5 text-right whitespace-nowrap">
+                    {isDraft ? (
+                      <Link
+                        href={`/dashboard/create-scenarios?draftId=${row.id}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#c7d2fe] bg-white hover:bg-[#f8faff] text-primary text-xs font-semibold transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Resume Draft</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-text-primary hover:text-text-dark p-1 cursor-pointer"
+                      >
+                        <MoreHorizontal className="w-5 h-5" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })
+          )}
         </tbody>
       </table>
     </div>

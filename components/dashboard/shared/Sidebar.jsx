@@ -86,11 +86,11 @@ export default function Sidebar({ role: propRole }) {
                         <span>{item.title}</span>
                       </span>
 
-                      {item.badge !== undefined && item.badge > 0 && (
+                      {/* {item.badge !== undefined && item.badge > 0 && (
                         <span className="min-w-[24px] h-5 px-1.5 rounded-full bg-[#ef4444] text-white text-[11px] font-bold flex items-center justify-center">
                           {item.badge}
                         </span>
-                      )}
+                      )} */}
                     </Link>
                   );
                 })}

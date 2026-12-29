@@ -2,25 +2,41 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Edit3, MoreHorizontal } from "lucide-react";
+import { Edit3 } from "lucide-react";
 
-const statusStyles = {
-  "In Progress": "bg-[#8b8cf8] text-white",
-  Submitted: "bg-[#4a6cf7] text-white",
-  Conditional: "bg-[#f5aa5c] text-white",
-  Approved: "bg-[#65cc70] text-white",
-  Rejected: "bg-[#f04658] text-white",
-  Draft: "bg-gray-200 text-text-primary",
+const STATUS_BADGE = {
+  draft: { label: "Draft", cls: "bg-gray-200 text-gray-700" },
+  submitted: { label: "Submitted", cls: "bg-[#4f6bf5] text-white" },
+  under_review: { label: "Under Review", cls: "bg-[#6366f1] text-white" },
+  accepted: { label: "Accepted", cls: "bg-[#3b82f6] text-white" },
+  in_progress: { label: "In Progress", cls: "bg-[#818cf8] text-white" },
+  submitted_to_lender: {
+    label: "Submitted to Lender",
+    cls: "bg-[#111827] text-white",
+  },
+  conditional: { label: "Conditional", cls: "bg-[#f59e0b] text-white" },
+  approved: { label: "Approved", cls: "bg-[#22c55e] text-white" },
+  settled: { label: "Settled", cls: "bg-[#4ade80] text-white" },
+  completed: { label: "Completed", cls: "bg-[#16a34a] text-white" },
+  declined: { label: "Declined", cls: "bg-[#ef4444] text-white" },
+  rejected: { label: "Rejected", cls: "bg-[#ef4444] text-white" },
+  cancelled: { label: "Cancelled", cls: "bg-[#6b7280] text-white" },
 };
 
-function normalizeStatus(raw = "") {
-  const s = raw.toLowerCase();
-  if (s === "draft") return "Draft";
-  if (s === "submitted") return "Submitted";
-  if (s === "conditional") return "Conditional";
-  if (s === "approved") return "Approved";
-  if (s === "rejected" || s === "cancelled") return "Rejected";
-  return "In Progress";
+function getStatusBadge(raw = "", isDraft = false) {
+  if (isDraft) return STATUS_BADGE.draft;
+  const key = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_");
+  if (STATUS_BADGE[key]) return STATUS_BADGE[key];
+  const fallbackLabel = key
+    ? key
+        .split("_")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ")
+    : "Submitted";
+  return { label: fallbackLabel, cls: "bg-gray-200 text-text-dark" };
 }
 
 function getLenderBadge(name = "") {
@@ -128,36 +144,46 @@ export default function ScenariosTable({ scenarios = [], isLoading = false }) {
             </tr>
           ) : (
             scenarios.map((row, index) => {
-              const isDraft = row.isDraft || row.status === "Draft";
+              const isDraft =
+                Boolean(row.isDraft) ||
+                String(row.status || "").toLowerCase() === "draft";
               const scenarioId =
+                row.scenarioSerialNumber ||
                 row.scenarioCode ||
                 row.code ||
-                (isDraft ? `DRAFT-${row.id}` : `SCN ${row.id}`);
+                (isDraft ? `DRAFT-${row.id}` : `SCN-${row.id}`);
+              const draftData = row.data || {};
               const customerName =
                 row.customer?.fullName ||
                 row.personalDetails?.fullName ||
+                draftData.customer?.fullName ||
+                draftData.fullName ||
                 row.customerName ||
                 "Unnamed Client";
               const customerEmail =
                 row.customer?.email ||
                 row.personalDetails?.email ||
+                draftData.customer?.email ||
+                draftData.email ||
                 row.email ||
                 "";
               const loanType =
                 row.loanCategory?.name ||
                 row.personalDetails?.loanType ||
+                draftData.personalDetails?.typeOfHomeLoan ||
                 row.loanType ||
                 "Home Loan";
               const rawAmount =
-                row.loanAmount || row.personalDetails?.loanAmount || 0;
-              const amount = rawAmount
+                row.loanAmount ??
+                row.personalDetails?.loanAmount ??
+                draftData.personalDetails?.loanAmount ??
+                0;
+              const amount = Number(rawAmount)
                 ? `$${Number(rawAmount).toLocaleString()}`
                 : "—";
               const lenderName = row.lender?.name || row.lenderName || "—";
               const lenderBadge = getLenderBadge(lenderName);
-              const statusLabel = isDraft
-                ? "Draft"
-                : normalizeStatus(row.status);
+              const statusBadge = getStatusBadge(row.status, isDraft);
               const updated = formatUpdated(row.updatedAt || row.createdAt);
 
               return (
@@ -218,11 +244,9 @@ export default function ScenariosTable({ scenarios = [], isLoading = false }) {
                   </td>
                   <td className="px-2 py-5">
                     <span
-                      className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap ${
-                        statusStyles[statusLabel] ?? "bg-gray-200 text-text-dark"
-                      }`}
+                      className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap ${statusBadge.cls}`}
                     >
-                      {statusLabel}
+                      {statusBadge.label}
                     </span>
                   </td>
                   <td className="px-2 py-5 whitespace-nowrap">
@@ -233,7 +257,7 @@ export default function ScenariosTable({ scenarios = [], isLoading = false }) {
                   <td className="px-4 py-5 text-right whitespace-nowrap">
                     {isDraft ? (
                       <Link
-                        href={`/dashboard/create-scenarios?draftId=${row.id}`}
+                        href={`/dashboard/create-scenarios?draftId=${row.publicId || row.id}`}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#c7d2fe] bg-white hover:bg-[#f8faff] text-primary text-xs font-semibold transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

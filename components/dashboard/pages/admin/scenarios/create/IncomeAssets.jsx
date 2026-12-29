@@ -93,6 +93,7 @@ export default function IncomeAssets({ data, errors = {}, onChange }) {
               <FormField label="Does The Customer Has Other Income?" required>
                 <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200">
                   <button
+                    type="button"
                     className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                       data.hasOtherIncome === "Yes"
                         ? "bg-[#596df2] text-white"
@@ -103,6 +104,7 @@ export default function IncomeAssets({ data, errors = {}, onChange }) {
                     Yes
                   </button>
                   <button
+                    type="button"
                     className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                       data.hasOtherIncome === "No"
                         ? "bg-[#596df2] text-white"
@@ -125,9 +127,17 @@ export default function IncomeAssets({ data, errors = {}, onChange }) {
                       disabled={data.hasOtherIncome !== "Yes"}
                     >
                       <option value="" disabled>Select</option>
-                      <option>2nd Job</option>
-                      <option>Rental Income</option>
-                      <option>Investment</option>
+                      <option value="2nd Job">2nd Job</option>
+                      <option value="Rental Income">Rental Income</option>
+                      <option value="Investment">Investment</option>
+                      {data.otherIncomeSource &&
+                        !["2nd Job", "Rental Income", "Investment"].includes(
+                          data.otherIncomeSource
+                        ) && (
+                          <option value={data.otherIncomeSource}>
+                            {data.otherIncomeSource}
+                          </option>
+                        )}
                     </select>
                     <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>

@@ -25,6 +25,8 @@ export default function PersonalDetails({
   errors = {},
   onChange,
   existingCustomer,
+  customerSearchResults = [],
+  onSelectCustomer,
   isSearchingCustomer,
   onEmailSearch,
   onQuerySearch,
@@ -105,18 +107,44 @@ export default function PersonalDetails({
             Personal Information
           </h3>
 
-          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3.5 py-2 w-full sm:w-72">
-            <Search className="w-4 h-4 text-text-primary shrink-0" />
-            <input
-              type="text"
-              value={customerQuery}
-              onChange={(e) => {
-                setCustomerQuery(e.target.value);
-                onQuerySearch?.(e.target.value);
-              }}
-              placeholder="Search by customer name..."
-              className="w-full text-sm text-text-dark placeholder:text-text-primary outline-none"
-            />
+          <div className="relative w-full sm:w-72">
+            <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3.5 py-2 w-full">
+              <Search className="w-4 h-4 text-text-primary shrink-0" />
+              <input
+                type="text"
+                value={customerQuery}
+                onChange={(e) => {
+                  setCustomerQuery(e.target.value);
+                  onQuerySearch?.(e.target.value);
+                }}
+                placeholder="Search by customer name..."
+                className="w-full text-sm text-text-dark placeholder:text-text-primary outline-none"
+              />
+            </div>
+            {Array.isArray(customerSearchResults) &&
+              customerSearchResults.length > 0 && (
+                <div className="absolute right-0 left-0 mt-1.5 z-20 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-gray-100">
+                  {customerSearchResults.map((c) => (
+                    <button
+                      key={c.publicId || c.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectCustomer?.(c);
+                        setCustomerQuery(c.fullName || "");
+                      }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-[#f8faff] transition-colors cursor-pointer"
+                    >
+                      <p className="text-sm font-semibold text-text-dark truncate">
+                        {c.fullName}
+                      </p>
+                      <p className="text-xs text-text-primary truncate">
+                        {c.email}
+                        {c.phone ? ` · ${c.phone}` : ""}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
           </div>
         </div>
 
@@ -291,7 +319,11 @@ export default function PersonalDetails({
             </FormField>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <FormField label="Agency / Landlord Name" required error={errors.currentLandlord}>
+            <FormField
+              label="Agency / Landlord Name"
+              required={data.currentAddressStatus === "renting"}
+              error={errors.currentLandlord}
+            >
               <input
                 className={`${inputClass} ${errors.currentLandlord ? "border-red-500" : ""}`}
                 value={data.currentLandlord}
@@ -299,7 +331,11 @@ export default function PersonalDetails({
                 placeholder="Michel Beck"
               />
             </FormField>
-            <FormField label="Monthly Rent" required error={errors.currentRent}>
+            <FormField
+              label="Monthly Rent"
+              required={data.currentAddressStatus === "renting"}
+              error={errors.currentRent}
+            >
               <input
                 className={`${inputClass} ${errors.currentRent ? "border-red-500" : ""}`}
                 value={data.currentRent}
@@ -327,7 +363,7 @@ export default function PersonalDetails({
         <div className="bg-[#f8f9fa] rounded-2xl border border-gray-100 p-5 space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
             <div className="lg:col-span-3">
-              <FormField label="Search & Select Your Previous Address" required error={errors.previousAddress}>
+              <FormField label="Search & Select Your Previous Address" error={errors.previousAddress}>
                 <div className="relative">
                   <MapPin className="w-4 h-4 text-text-primary absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -339,7 +375,7 @@ export default function PersonalDetails({
                 </div>
               </FormField>
             </div>
-            <FormField label="Status of Previous Address" required error={errors.previousAddressStatus}>
+            <FormField label="Status of Previous Address" error={errors.previousAddressStatus}>
               <div className="relative">
                 <select
                   className={`${inputClass} appearance-none pr-10 ${errors.previousAddressStatus ? "border-red-500" : ""}`}
@@ -358,7 +394,11 @@ export default function PersonalDetails({
             </FormField>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <FormField label="Agency / Landlord Name" required error={errors.previousLandlord}>
+            <FormField
+              label="Agency / Landlord Name"
+              required={data.previousAddressStatus === "renting"}
+              error={errors.previousLandlord}
+            >
               <input
                 className={`${inputClass} ${errors.previousLandlord ? "border-red-500" : ""}`}
                 value={data.previousLandlord}
@@ -366,7 +406,11 @@ export default function PersonalDetails({
                 placeholder="Michel Beck"
               />
             </FormField>
-            <FormField label="Monthly Rent" required error={errors.previousRent}>
+            <FormField
+              label="Monthly Rent"
+              required={data.previousAddressStatus === "renting"}
+              error={errors.previousRent}
+            >
               <input
                 className={`${inputClass} ${errors.previousRent ? "border-red-500" : ""}`}
                 value={data.previousRent}
@@ -374,7 +418,7 @@ export default function PersonalDetails({
                 placeholder="$ 1200"
               />
             </FormField>
-            <FormField label="Starting Date of Living on Previous Address" required error={errors.previousLivingDate}>
+            <FormField label="Starting Date of Living on Previous Address" error={errors.previousLivingDate}>
               <input
                 type="date"
                 className={`${inputClass} ${errors.previousLivingDate ? "border-red-500" : ""}`}

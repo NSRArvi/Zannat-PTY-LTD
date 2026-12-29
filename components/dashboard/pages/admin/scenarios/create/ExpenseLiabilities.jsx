@@ -48,6 +48,7 @@ export default function ExpenseLiabilities({ data, errors = {}, onChange }) {
               <FormField label="Does The Customer Has Credit Card?" required>
                 <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200">
                   <button
+                    type="button"
                     className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                       data.hasCreditCard === "Yes"
                         ? "bg-[#596df2] text-white"
@@ -58,6 +59,7 @@ export default function ExpenseLiabilities({ data, errors = {}, onChange }) {
                     Yes
                   </button>
                   <button
+                    type="button"
                     className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                       data.hasCreditCard === "No"
                         ? "bg-[#596df2] text-white"
@@ -80,10 +82,18 @@ export default function ExpenseLiabilities({ data, errors = {}, onChange }) {
                       disabled={data.hasCreditCard !== "Yes"}
                     >
                       <option value="" disabled>Select</option>
-                      <option>NAB</option>
-                      <option>CBA</option>
-                      <option>Westpac</option>
-                      <option>ANZ</option>
+                      <option value="NAB">NAB</option>
+                      <option value="CBA">CBA</option>
+                      <option value="Westpac">Westpac</option>
+                      <option value="ANZ">ANZ</option>
+                      {data.creditCardProvider &&
+                        !["NAB", "CBA", "Westpac", "ANZ"].includes(
+                          data.creditCardProvider
+                        ) && (
+                          <option value={data.creditCardProvider}>
+                            {data.creditCardProvider}
+                          </option>
+                        )}
                     </select>
                     <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
@@ -109,10 +119,18 @@ export default function ExpenseLiabilities({ data, errors = {}, onChange }) {
                       onChange={set("creditCardOwing")}
                     >
                       <option value="" disabled>Select</option>
-                      <option>$1000</option>
-                      <option>$2200</option>
-                      <option>$3000</option>
-                      <option>$5000</option>
+                      <option value="1000">$1000</option>
+                      <option value="2200">$2200</option>
+                      <option value="3000">$3000</option>
+                      <option value="5000">$5000</option>
+                      {data.creditCardOwing &&
+                        !["1000", "2200", "3000", "5000"].includes(
+                          String(data.creditCardOwing)
+                        ) && (
+                          <option value={String(data.creditCardOwing)}>
+                            ${Number(data.creditCardOwing).toLocaleString()}
+                          </option>
+                        )}
                     </select>
                     <ChevronDown className="w-4 h-4 text-text-dark absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
@@ -129,6 +147,7 @@ export default function ExpenseLiabilities({ data, errors = {}, onChange }) {
               <FormField label="Does The Customer Has Others Loan?" required>
                 <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200">
                   <button
+                    type="button"
                     className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                       data.hasOtherLoan === "Yes"
                         ? "bg-[#596df2] text-white"
@@ -139,6 +158,7 @@ export default function ExpenseLiabilities({ data, errors = {}, onChange }) {
                     Yes
                   </button>
                   <button
+                    type="button"
                     className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                       data.hasOtherLoan === "No"
                         ? "bg-[#596df2] text-white"

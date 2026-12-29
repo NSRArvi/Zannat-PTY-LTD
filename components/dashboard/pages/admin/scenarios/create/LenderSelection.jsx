@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -28,8 +28,42 @@ function getLenderBadge(name = "") {
   };
 }
 
+function getProductKey(p) {
+  return String(
+    p?.publicId || p?.loanCategory?.publicId || p?.loanCategoryId || p?.id || ""
+  );
+}
+
+function matchesProduct(p, targetId) {
+  if (!p || targetId === undefined || targetId === null || targetId === "") {
+    return false;
+  }
+  const target = String(targetId);
+  return [
+    p.publicId,
+    p.id,
+    p.loanCategoryId,
+    p.loanCategory?.publicId,
+    p.loanCategory?.id,
+  ]
+    .filter((v) => v !== undefined && v !== null && v !== "")
+    .some((v) => String(v) === target);
+}
+
+function matchesLender(lender, targetId) {
+  if (!lender || targetId === undefined || targetId === null || targetId === "") {
+    return false;
+  }
+  const target = String(targetId);
+  return (
+    String(lender.id) === target ||
+    (lender.publicId !== undefined && String(lender.publicId) === target)
+  );
+}
+
 export default function LenderSelection({
   selectedLenderId,
+  selectedProductId,
   selectedCategoryId,
   onSelect,
 }) {
@@ -39,6 +73,22 @@ export default function LenderSelection({
   const [lenderFilter, setLenderFilter] = useState("All Lenders");
   const [productFilter, setProductFilter] = useState("All Products");
   const [chosenProducts, setChosenProducts] = useState({});
+  const hydratedSelectionRef = useRef(false);
+  const selectionPropsRef = useRef({
+    selectedLenderId,
+    selectedProductId,
+    selectedCategoryId,
+    onSelect,
+  });
+
+  useEffect(() => {
+    selectionPropsRef.current = {
+      selectedLenderId,
+      selectedProductId,
+      selectedCategoryId,
+      onSelect,
+    };
+  }, [selectedLenderId, selectedProductId, selectedCategoryId, onSelect]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +103,40 @@ export default function LenderSelection({
           ? res.data
           : res?.data?.lenders || res?.data?.items || [];
         setLenders(list);
+
+        const {
+          selectedLenderId: targetLenderId,
+          selectedProductId: targetProductId,
+          selectedCategoryId: targetCategoryId,
+          onSelect: notifySelect,
+        } = selectionPropsRef.current;
+
+        if (!hydratedSelectionRef.current && targetLenderId && list.length > 0) {
+          const matchedLender = list.find((l) => matchesLender(l, targetLenderId));
+          if (matchedLender) {
+            const products =
+              matchedLender.products || matchedLender.loanCategories || [];
+            const matchedProduct =
+              products.find((p) =>
+                matchesProduct(p, targetProductId || targetCategoryId)
+              ) ||
+              products[0] ||
+              null;
+            if (matchedProduct) {
+              const pKey = getProductKey(matchedProduct);
+              setChosenProducts((prev) => ({
+                ...prev,
+                [matchedLender.id]: pKey,
+              }));
+              hydratedSelectionRef.current = true;
+              notifySelect?.({
+                lender: matchedLender,
+                product: matchedProduct,
+                loanCategoryId: pKey,
+              });
+            }
+          }
+        }
       } catch {
         if (!cancelled) setLenders([]);
       } finally {
@@ -96,7 +180,7 @@ export default function LenderSelection({
       }
       return true;
     });
-  }, [lenders, lenderFilter, productFilter]);
+  }, [lenders, search, lenderFilter, productFilter]);
 
   const handleClearFilters = () => {
     setSearch("");
@@ -193,14 +277,18 @@ export default function LenderSelection({
             ) : (
               filteredLenders.map((lender) => {
                 const products = lender.products || lender.loanCategories || [];
-                const isSelectedLender = selectedLenderId === lender.id;
+                const isSelectedLender = matchesLender(lender, selectedLenderId);
+                const matchedFromProps = isSelectedLender
+                  ? products.find((p) =>
+                      matchesProduct(p, selectedProductId || selectedCategoryId)
+                    )
+                  : null;
                 const activeProdId =
                   chosenProducts[lender.id] ??
-                  (isSelectedLender ? selectedCategoryId : "") ??
+                  (matchedFromProps ? getProductKey(matchedFromProps) : "") ??
                   "";
-                const activeProduct = products.find(
-                  (p) =>
-                    String(p.loanCategoryId || p.id) === String(activeProdId)
+                const activeProduct = products.find((p) =>
+                  matchesProduct(p, activeProdId)
                 );
                 const badge = getLenderBadge(lender.name);
 
@@ -254,15 +342,14 @@ export default function LenderSelection({
                                   [lender.id]: val,
                                 }));
                                 if (val) {
-                                  const prod = products.find(
-                                    (p) =>
-                                      String(p.loanCategoryId || p.id) ===
-                                      String(val)
+                                  const prod = products.find((p) =>
+                                    matchesProduct(p, val)
                                   );
+                                  hydratedSelectionRef.current = true;
                                   onSelect({
                                     lender,
                                     product: prod,
-                                    loanCategoryId: Number(val),
+                                    loanCategoryId: prod ? getProductKey(prod) : val,
                                   });
                                 }
                               }}
@@ -270,7 +357,7 @@ export default function LenderSelection({
                             >
                               <option value="">Select Product</option>
                               {products.map((p) => {
-                                const pid = p.loanCategoryId || p.id;
+                                const pid = getProductKey(p);
                                 const pname =
                                   p.loanCategory?.name || p.name || p.title;
                                 return (
@@ -292,16 +379,16 @@ export default function LenderSelection({
                               const fallbackProd =
                                 activeProduct || products[0] || null;
                               if (!fallbackProd) return;
-                              const pid =
-                                fallbackProd.loanCategoryId || fallbackProd.id;
+                              const pid = getProductKey(fallbackProd);
                               setChosenProducts((prev) => ({
                                 ...prev,
-                                [lender.id]: String(pid),
+                                [lender.id]: pid,
                               }));
+                              hydratedSelectionRef.current = true;
                               onSelect({
                                 lender,
                                 product: fallbackProd,
-                                loanCategoryId: Number(pid),
+                                loanCategoryId: pid,
                               });
                             }}
                             className={`px-6 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${

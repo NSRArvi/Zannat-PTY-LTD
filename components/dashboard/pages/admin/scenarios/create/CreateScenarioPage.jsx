@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, ChevronDown, Info } from "lucide-react";
 import Steps from "./Steps";
@@ -21,6 +21,7 @@ import {
   findOrCreateScenarioCustomer,
   getPublicLoanCategories,
   getScenarioDraft,
+  getScenarioStep,
   saveScenarioDraft,
   saveScenarioStep,
   searchScenarioCustomers,
@@ -28,100 +29,334 @@ import {
   uploadScenarioDocument,
 } from "@/lib/api/loanScenarios";
 
+const INITIAL_PERSONAL_DETAILS = {
+  loanAmount: "",
+  loanType: "",
+  citizenshipStatus: "",
+  applyingAs: "",
+  fullName: "",
+  email: "",
+  phone: "",
+  dob: "",
+  currentAddress: "",
+  currentAddressStatus: "",
+  currentLandlord: "",
+  currentRent: "",
+  currentLivingDate: "",
+  previousAddress: "",
+  previousAddressStatus: "",
+  previousLandlord: "",
+  previousRent: "",
+  previousLivingDate: "",
+  maritalStatus: "",
+  dependents: "",
+  accountantName: "",
+  accountantPhone: "",
+  accountantEmail: "",
+};
+
+const INITIAL_INCOME_ASSETS = {
+  employmentStatus: "",
+  occupation: "",
+  employerName: "",
+  employerPhone: "",
+  jobStartDate: "",
+  incomeAfterTax: "",
+  hasOtherIncome: "No",
+  otherIncomeSource: "",
+  otherOccupation: "",
+  otherEmployerName: "",
+  otherEmployerPhone: "",
+  otherJobStartDate: "",
+  realEstateValue: "",
+  superannuation: "",
+  vehicleValue: "",
+  homeContentsValue: "",
+};
+
+const INITIAL_EXPENSE_LIABILITIES = {
+  monthlyRentShare: "",
+  monthlyLivingExpenses: "",
+  monthlyUtilityExpenses: "",
+  hasCreditCard: "No",
+  creditCardProvider: "",
+  creditCardLimit: "",
+  creditCardOwing: "",
+  hasOtherLoan: "No",
+  otherLoanAmount: "",
+  otherLoanRepayment: "",
+};
+
+const INITIAL_NEEDS_OBJECTIVES = {
+  anticipateChanges: "No",
+  anticipateChangesComment: "",
+  financialExperience: "low",
+  hasEmergencyFund: "No",
+  emergencyFundComment: "",
+  hasRepaymentProblems: "No",
+  repaymentProblemsComment: "",
+  hasUnsatisfiedJudgments: "No",
+  unsatisfiedJudgmentsComment: "",
+};
+
+const INITIAL_DOCUMENTS = {
+  driverLicenseFront: null,
+  driverLicenseRear: null,
+  medicareOrPassport: null,
+  lastPayslip: null,
+  secondLastPayslip: null,
+};
+
+const isEmptyField = (val) =>
+  val === undefined || val === null || String(val).trim() === "";
+
+const toFieldStr = (val) => {
+  if (val === undefined || val === null) return "";
+  return String(val);
+};
+
+const toDateInput = (val) => {
+  if (!val) return "";
+  const str = String(val);
+  return str.length >= 10 ? str.slice(0, 10) : str;
+};
+
+const toYesNo = (val, fallback = "No") => {
+  if (val === true || val === "true" || val === "1" || val === "Yes" || val === "yes") {
+    return "Yes";
+  }
+  if (val === false || val === "false" || val === "0" || val === "No" || val === "no") {
+    return "No";
+  }
+  return fallback;
+};
+
+const toNum = (v) => {
+  if (v === "" || v === null || v === undefined) return 0;
+  const n = Number(String(v).replace(/[^0-9.-]/g, ""));
+  return Number.isNaN(n) ? 0 : n;
+};
+
+const toCleanNumericStr = (val) => {
+  if (val === undefined || val === null || val === "") return "";
+  const n = Number(String(val).replace(/[^0-9.-]/g, ""));
+  return Number.isNaN(n) ? String(val) : String(n);
+};
+
+const mapPersonalDetailsFromApi = (step1OrPd, customerOverride = null, rawDraftData = null) => {
+  if (!step1OrPd && !customerOverride && !rawDraftData) return null;
+  const pd =
+    step1OrPd?.personalDetails && typeof step1OrPd.personalDetails === "object"
+      ? step1OrPd.personalDetails
+      : step1OrPd && typeof step1OrPd === "object"
+      ? step1OrPd
+      : {};
+  const cust =
+    customerOverride ||
+    step1OrPd?.customer ||
+    rawDraftData?.customer ||
+    {};
+
+  const rawDependents =
+    pd.dependentsCount !== undefined
+      ? pd.dependentsCount
+      : pd.dependents !== undefined
+      ? pd.dependents
+      : undefined;
+  const dependents =
+    rawDependents === undefined || rawDependents === null || rawDependents === ""
+      ? ""
+      : Number(rawDependents) >= 4
+      ? "4"
+      : String(rawDependents);
+
+  return {
+    loanAmount: toFieldStr(pd.loanAmount),
+    loanType: toFieldStr(pd.typeOfHomeLoan ?? pd.loanType),
+    citizenshipStatus: toFieldStr(pd.citizenshipStatus),
+    applyingAs: toFieldStr(pd.whoIsApplying ?? pd.applyingAs),
+    fullName: toFieldStr(cust.fullName ?? pd.fullName ?? rawDraftData?.fullName),
+    email: toFieldStr(cust.email ?? pd.email ?? rawDraftData?.email ?? rawDraftData?.customerEmail),
+    phone: toFieldStr(cust.phone ?? pd.phone ?? rawDraftData?.phone),
+    dob: toDateInput(cust.dob ?? pd.dob ?? rawDraftData?.dob),
+    currentAddress: toFieldStr(pd.currentAddress),
+    currentAddressStatus: toFieldStr(pd.currentAddressStatus),
+    currentLandlord: toFieldStr(pd.landlordName ?? pd.currentLandlord),
+    currentRent: toFieldStr(pd.monthlyRent ?? pd.currentRent),
+    currentLivingDate: toDateInput(pd.currentAddressStartDate ?? pd.currentLivingDate),
+    previousAddress: toFieldStr(pd.previousAddress),
+    previousAddressStatus: toFieldStr(pd.previousAddressStatus),
+    previousLandlord: toFieldStr(pd.prevLandlordName ?? pd.previousLandlord),
+    previousRent: toFieldStr(pd.prevMonthlyRent ?? pd.previousRent),
+    previousLivingDate: toDateInput(pd.prevAddressStartDate ?? pd.previousLivingDate),
+    maritalStatus: toFieldStr(pd.maritalStatus),
+    dependents,
+    accountantName: toFieldStr(pd.accountantName),
+    accountantPhone: toFieldStr(pd.accountantPhone),
+    accountantEmail: toFieldStr(pd.accountantEmail),
+  };
+};
+
+const mapIncomeAssetsFromApi = (raw) => {
+  if (!raw || typeof raw !== "object" || Object.keys(raw).length === 0) return null;
+  return {
+    employmentStatus: toFieldStr(raw.employmentStatus),
+    occupation: toFieldStr(raw.occupation),
+    employerName: toFieldStr(raw.employerName),
+    employerPhone: toFieldStr(raw.employerPhone),
+    jobStartDate: toDateInput(raw.jobStartDate),
+    incomeAfterTax: toFieldStr(raw.incomeAfterTaxPerWeek ?? raw.incomeAfterTax),
+    hasOtherIncome: toYesNo(raw.hasOtherIncome, "No"),
+    otherIncomeSource: toFieldStr(raw.incomeSource ?? raw.otherIncomeSource),
+    otherOccupation: toFieldStr(raw.additionalOccupation ?? raw.otherOccupation),
+    otherEmployerName: toFieldStr(raw.additionalEmployerName ?? raw.otherEmployerName),
+    otherEmployerPhone: toFieldStr(raw.additionalEmployerPhone ?? raw.otherEmployerPhone),
+    otherJobStartDate: toDateInput(raw.additionalJobStartDate ?? raw.otherJobStartDate),
+    realEstateValue: toFieldStr(raw.realEstateValue),
+    superannuation: toFieldStr(raw.superannuationValue ?? raw.superannuation),
+    vehicleValue: toFieldStr(raw.vehiclesValue ?? raw.vehicleValue),
+    homeContentsValue: toFieldStr(raw.homeContentsValue),
+  };
+};
+
+const mapExpensesLiabilitiesFromApi = (raw) => {
+  if (!raw || typeof raw !== "object" || Object.keys(raw).length === 0) return null;
+  return {
+    monthlyRentShare: toFieldStr(raw.rentShare ?? raw.monthlyRentShare),
+    monthlyLivingExpenses: toFieldStr(
+      raw.foodEntertainmentClothing ?? raw.monthlyLivingExpenses
+    ),
+    monthlyUtilityExpenses: toFieldStr(
+      raw.utilitiesInsuranceMobile ?? raw.monthlyUtilityExpenses
+    ),
+    hasCreditCard: toYesNo(raw.hasCreditCard, "No"),
+    creditCardProvider: toFieldStr(raw.creditCardProvider),
+    creditCardLimit: toFieldStr(raw.creditCardLimit),
+    creditCardOwing: toCleanNumericStr(raw.combinedAmountOwed ?? raw.creditCardOwing),
+    hasOtherLoan: toYesNo(raw.hasOtherLoan, "No"),
+    otherLoanAmount: toFieldStr(raw.otherLoanAmountOwed ?? raw.otherLoanAmount),
+    otherLoanRepayment: toFieldStr(
+      raw.otherLoanMonthlyRepayment ?? raw.otherLoanRepayment
+    ),
+  };
+};
+
+const mapNeedsObjectivesFromApi = (raw) => {
+  if (!raw || typeof raw !== "object" || Object.keys(raw).length === 0) return null;
+  const exp = raw.financialExperience ? String(raw.financialExperience).toLowerCase() : "low";
+  return {
+    anticipateChanges: toYesNo(raw.anticipateChanges, "No"),
+    anticipateChangesComment: toFieldStr(raw.anticipateChangesComment),
+    financialExperience: ["low", "medium", "high"].includes(exp) ? exp : "low",
+    hasEmergencyFund: toYesNo(raw.hasEmergencyFund, "No"),
+    emergencyFundComment: toFieldStr(raw.emergencyFundComment),
+    hasRepaymentProblems: toYesNo(
+      raw.hadRepaymentProblems ?? raw.hasRepaymentProblems,
+      "No"
+    ),
+    repaymentProblemsComment: toFieldStr(raw.repaymentProblemsComment),
+    hasUnsatisfiedJudgments: toYesNo(raw.hasUnsatisfiedJudgments, "No"),
+    unsatisfiedJudgmentsComment: toFieldStr(raw.unsatisfiedJudgmentsComment),
+  };
+};
+
+const mapDocumentsFromApi = (rawDocs) => {
+  const docMap = { ...INITIAL_DOCUMENTS };
+  if (!rawDocs || typeof rawDocs !== "object") return docMap;
+
+  if (Array.isArray(rawDocs)) {
+    rawDocs.forEach((doc) => {
+      if (!doc?.documentType) return;
+      if (doc.filePath || doc.status === "uploaded") {
+        docMap[doc.documentType] = doc;
+      }
+    });
+    return docMap;
+  }
+
+  Object.keys(INITIAL_DOCUMENTS).forEach((key) => {
+    const val = rawDocs[key];
+    if (!val) return;
+    if (typeof val === "string") {
+      docMap[key] = { documentType: key, filePath: val };
+    } else if (
+      typeof val === "object" &&
+      (val.filePath || val.originalFileName || val.fileName || val.name)
+    ) {
+      docMap[key] = val;
+    }
+  });
+  return docMap;
+};
+
+const mergeServerIntoState = (prev, mapped, defaults) => {
+  if (!mapped) return prev;
+  const next = { ...prev };
+  Object.entries(mapped).forEach(([key, value]) => {
+    const isPrevAtDefault =
+      prev[key] === undefined ||
+      prev[key] === null ||
+      prev[key] === "" ||
+      prev[key] === defaults[key];
+    if (isPrevAtDefault && value !== undefined && value !== null && value !== "") {
+      next[key] = value;
+    }
+  });
+  return next;
+};
+
 function CreateScenarioContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlDraftId = searchParams?.get("draftId");
   const { toast } = useToast();
-  const [personalDetails, setPersonalDetails] = useState({
-    loanAmount: "",
-    loanType: "",
-    citizenshipStatus: "",
-    applyingAs: "",
-    fullName: "",
-    email: "",
-    phone: "",
-    dob: "",
-    currentAddress: "",
-    currentAddressStatus: "",
-    currentLandlord: "",
-    currentRent: "",
-    currentLivingDate: "",
-    previousAddress: "",
-    previousAddressStatus: "",
-    previousLandlord: "",
-    previousRent: "",
-    previousLivingDate: "",
-    maritalStatus: "",
-    dependents: "",
-    accountantName: "",
-    accountantPhone: "",
-    accountantEmail: "",
-  });
 
-  const [incomeAssets, setIncomeAssets] = useState({
-    employmentStatus: "",
-    occupation: "",
-    employerName: "",
-    employerPhone: "",
-    jobStartDate: "",
-    incomeAfterTax: "",
-    hasOtherIncome: "No",
-    otherIncomeSource: "",
-    otherOccupation: "",
-    otherEmployerName: "",
-    otherEmployerPhone: "",
-    otherJobStartDate: "",
-    realEstateValue: "",
-    superannuation: "",
-    vehicleValue: "",
-    homeContentsValue: "",
-  });
-
-  const [expenseLiabilities, setExpenseLiabilities] = useState({
-    monthlyRentShare: "",
-    monthlyLivingExpenses: "",
-    monthlyUtilityExpenses: "",
-    hasCreditCard: "No",
-    creditCardProvider: "",
-    creditCardLimit: "",
-    creditCardOwing: "",
-    hasOtherLoan: "No",
-    otherLoanAmount: "",
-    otherLoanRepayment: "",
-  });
-
-  const [needsObjectives, setNeedsObjectives] = useState({
-    anticipateChanges: "No",
-    anticipateChangesComment: "",
-    financialExperience: "Low",
-    hasEmergencyFund: "No",
-    emergencyFundComment: "",
-    hasRepaymentProblems: "No",
-    repaymentProblemsComment: "",
-    hasUnsatisfiedJudgments: "No",
-    unsatisfiedJudgmentsComment: "",
-  });
-
-  const [documents, setDocuments] = useState({
-    driverLicenseFront: null,
-    driverLicenseRear: null,
-    medicareOrPassport: null,
-    lastPayslip: null,
-    secondLastPayslip: null,
-  });
+  const [personalDetails, setPersonalDetails] = useState(INITIAL_PERSONAL_DETAILS);
+  const [incomeAssets, setIncomeAssets] = useState(INITIAL_INCOME_ASSETS);
+  const [expenseLiabilities, setExpenseLiabilities] = useState(
+    INITIAL_EXPENSE_LIABILITIES
+  );
+  const [needsObjectives, setNeedsObjectives] = useState(INITIAL_NEEDS_OBJECTIVES);
+  const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
 
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState({});
   const [draftId, setDraftId] = useState(null);
   const [customerId, setCustomerId] = useState(null);
   const [existingCustomer, setExistingCustomer] = useState(null);
+  const [customerSearchResults, setCustomerSearchResults] = useState([]);
   const [isSearchingCustomer, setIsSearchingCustomer] = useState(false);
   const searchTimerRef = useRef(null);
+  const syncedDraftUrlRef = useRef(null);
   const [selectedLender, setSelectedLender] = useState(null);
+  const [selectedLenderId, setSelectedLenderId] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [loanCategories, setLoanCategories] = useState([]);
+
+  const resolveCategoryOptionValue = useCallback((rawId, categoriesList) => {
+    if (rawId === undefined || rawId === null || rawId === "") return "";
+    const target = String(rawId);
+    const match = (categoriesList || []).find(
+      (cat) => String(cat.publicId) === target || String(cat.id) === target
+    );
+    if (match) return String(match.publicId || match.id);
+    return target;
+  }, []);
+
+  const syncDraftId = useCallback((nextId) => {
+    if (!nextId) return;
+    const normalized = String(nextId);
+    setDraftId(normalized);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("draftId") !== normalized) {
+        url.searchParams.set("draftId", normalized);
+        syncedDraftUrlRef.current = normalized;
+        window.history.replaceState(null, "", url.pathname + url.search);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,7 +369,10 @@ function CreateScenarioContent() {
           : res?.data?.categories || res?.data?.items || [];
         setLoanCategories(list);
         if (list.length > 0) {
-          setSelectedCategoryId((prev) => prev || list[0].publicId || list[0].id);
+          setSelectedCategoryId((prev) => {
+            if (!prev) return String(list[0].publicId || list[0].id);
+            return resolveCategoryOptionValue(prev, list);
+          });
         }
       } catch {
         // ignore
@@ -143,7 +381,7 @@ function CreateScenarioContent() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [resolveCategoryOptionValue]);
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [consent, setConsent] = useState(true);
@@ -155,41 +393,71 @@ function CreateScenarioContent() {
 
   useEffect(() => {
     if (!urlDraftId) return;
+    if (syncedDraftUrlRef.current === String(urlDraftId)) return;
     let cancelled = false;
     (async () => {
       try {
         const res = await getScenarioDraft({ draftId: urlDraftId });
         if (cancelled || !res?.data) return;
         const d = res.data;
-        setDraftId(d.draftPublicId || d.publicId || d.id || d.draftId || urlDraftId);
-        if (d.loanCategoryId) setSelectedCategoryId(d.loanCategoryId);
+        const resolvedDraftId =
+          d.draftPublicId || d.publicId || d.id || d.draftId || urlDraftId;
+        setDraftId(String(resolvedDraftId));
+
+        const rawCategoryId =
+          d.loanCategoryId ??
+          d.personalDetails?.loanCategoryId ??
+          d.lenderSelection?.loanCategoryId;
+        if (rawCategoryId !== undefined && rawCategoryId !== null) {
+          setSelectedCategoryId(String(rawCategoryId));
+        }
+
+        const rawLenderId = d.lenderId ?? d.lenderSelection?.lenderId;
+        if (rawLenderId !== undefined && rawLenderId !== null) {
+          setSelectedLenderId(rawLenderId);
+        }
+
+        const step1Customer = d.personalDetails?.customer || null;
+        const rawCustomerId =
+          step1Customer?.publicId ||
+          step1Customer?.id ||
+          d.personalDetails?.customerId ||
+          d.customerId;
+        if (rawCustomerId) {
+          setCustomerId(rawCustomerId);
+        }
+        if (step1Customer && (step1Customer.id || step1Customer.publicId)) {
+          setExistingCustomer(step1Customer);
+        }
+
         if (d.currentStep) setCurrentStep(Number(d.currentStep));
-        if (d.personalDetails) {
-          const pd = d.personalDetails.personalDetails || d.personalDetails;
-          setPersonalDetails((prev) => ({ ...prev, ...pd }));
+
+        const mappedPersonal = mapPersonalDetailsFromApi(
+          d.personalDetails,
+          step1Customer,
+          d.data
+        );
+        if (mappedPersonal) {
+          setPersonalDetails((prev) => ({ ...prev, ...mappedPersonal }));
         }
-        if (d.incomeAndAssets) {
-          setIncomeAssets((prev) => ({ ...prev, ...d.incomeAndAssets }));
+
+        const mappedIncome = mapIncomeAssetsFromApi(d.incomeAndAssets);
+        if (mappedIncome) {
+          setIncomeAssets((prev) => ({ ...prev, ...mappedIncome }));
         }
-        if (d.expensesLiabilities) {
-          setExpenseLiabilities((prev) => ({
-            ...prev,
-            ...d.expensesLiabilities,
-          }));
+
+        const mappedExpenses = mapExpensesLiabilitiesFromApi(d.expensesLiabilities);
+        if (mappedExpenses) {
+          setExpenseLiabilities((prev) => ({ ...prev, ...mappedExpenses }));
         }
-        if (d.needsObjectives) {
-          setNeedsObjectives((prev) => ({ ...prev, ...d.needsObjectives }));
+
+        const mappedNeeds = mapNeedsObjectivesFromApi(d.needsObjectives);
+        if (mappedNeeds) {
+          setNeedsObjectives((prev) => ({ ...prev, ...mappedNeeds }));
         }
-        if (d.documents && typeof d.documents === "object") {
-          if (Array.isArray(d.documents)) {
-            const docMap = {};
-            d.documents.forEach((doc) => {
-              if (doc?.documentType) docMap[doc.documentType] = doc;
-            });
-            setDocuments((prev) => ({ ...prev, ...docMap }));
-          } else {
-            setDocuments((prev) => ({ ...prev, ...d.documents }));
-          }
+
+        if (d.documents) {
+          setDocuments(mapDocumentsFromApi(d.documents));
         }
       } catch (err) {
         if (!cancelled) {
@@ -202,6 +470,11 @@ function CreateScenarioContent() {
     };
   }, [urlDraftId, toast]);
 
+  const effectiveCategoryId = resolveCategoryOptionValue(
+    selectedCategoryId,
+    loanCategories
+  );
+
   const handleUploadDocument = async (documentType, file) => {
     setUploadingField(documentType);
     try {
@@ -209,9 +482,10 @@ function CreateScenarioContent() {
         documentType,
         file,
         ...(draftId ? { draftId } : {}),
+        ...(customerId ? { customerId } : {}),
       });
       if (res?.data?.draftPublicId || res?.data?.draftId) {
-        setDraftId(res.data.draftPublicId || res.data.draftId);
+        syncDraftId(res.data.draftPublicId || res.data.draftId);
       }
       setDocuments((prev) => ({
         ...prev,
@@ -247,109 +521,119 @@ function CreateScenarioContent() {
   const validateStep = () => {
     const newErrors = {};
     if (currentStep === 1) {
-      if (!personalDetails.loanAmount) newErrors.loanAmount = "Required field";
-      if (!personalDetails.loanType) newErrors.loanType = "Required field";
-      if (!personalDetails.citizenshipStatus)
+      if (isEmptyField(personalDetails.loanAmount))
+        newErrors.loanAmount = "Required field";
+      if (isEmptyField(personalDetails.loanType))
+        newErrors.loanType = "Required field";
+      if (isEmptyField(personalDetails.citizenshipStatus))
         newErrors.citizenshipStatus = "Required field";
-      if (!personalDetails.applyingAs) newErrors.applyingAs = "Required field";
-      if (!personalDetails.fullName) newErrors.fullName = "Required field";
-      if (!personalDetails.email) newErrors.email = "Required field";
-      if (!personalDetails.phone) newErrors.phone = "Required field";
-      if (!personalDetails.dob) newErrors.dob = "Required field";
-      if (!personalDetails.currentAddress)
+      if (isEmptyField(personalDetails.applyingAs))
+        newErrors.applyingAs = "Required field";
+      if (isEmptyField(personalDetails.fullName))
+        newErrors.fullName = "Required field";
+      if (isEmptyField(personalDetails.email))
+        newErrors.email = "Required field";
+      if (isEmptyField(personalDetails.phone))
+        newErrors.phone = "Required field";
+      if (isEmptyField(personalDetails.dob))
+        newErrors.dob = "Required field";
+      if (isEmptyField(personalDetails.currentAddress))
         newErrors.currentAddress = "Required field";
-      if (!personalDetails.currentAddressStatus)
+      if (isEmptyField(personalDetails.currentAddressStatus))
         newErrors.currentAddressStatus = "Required field";
-      if (!personalDetails.currentLandlord)
-        newErrors.currentLandlord = "Required field";
-      if (!personalDetails.currentRent)
-        newErrors.currentRent = "Required field";
-      if (!personalDetails.currentLivingDate)
+      if (personalDetails.currentAddressStatus === "renting") {
+        if (isEmptyField(personalDetails.currentLandlord))
+          newErrors.currentLandlord = "Required field";
+        if (isEmptyField(personalDetails.currentRent))
+          newErrors.currentRent = "Required field";
+      }
+      if (isEmptyField(personalDetails.currentLivingDate))
         newErrors.currentLivingDate = "Required field";
-      if (!personalDetails.previousAddress)
-        newErrors.previousAddress = "Required field";
-      if (!personalDetails.previousAddressStatus)
-        newErrors.previousAddressStatus = "Required field";
-      if (!personalDetails.previousLandlord)
-        newErrors.previousLandlord = "Required field";
-      if (!personalDetails.previousRent)
-        newErrors.previousRent = "Required field";
-      if (!personalDetails.previousLivingDate)
-        newErrors.previousLivingDate = "Required field";
-      if (!personalDetails.maritalStatus)
+      if (personalDetails.previousAddressStatus === "renting") {
+        if (isEmptyField(personalDetails.previousLandlord))
+          newErrors.previousLandlord = "Required field";
+        if (isEmptyField(personalDetails.previousRent))
+          newErrors.previousRent = "Required field";
+      }
+      if (isEmptyField(personalDetails.maritalStatus))
         newErrors.maritalStatus = "Required field";
-      if (!personalDetails.dependents) newErrors.dependents = "Required field";
+      if (isEmptyField(personalDetails.dependents))
+        newErrors.dependents = "Required field";
     } else if (currentStep === 2) {
-      if (!incomeAssets.employmentStatus)
+      if (isEmptyField(incomeAssets.employmentStatus))
         newErrors.employmentStatus = "Required field";
-      if (!incomeAssets.occupation) newErrors.occupation = "Required field";
-      if (!incomeAssets.employerName) newErrors.employerName = "Required field";
-      if (!incomeAssets.employerPhone)
+      if (isEmptyField(incomeAssets.occupation))
+        newErrors.occupation = "Required field";
+      if (isEmptyField(incomeAssets.employerName))
+        newErrors.employerName = "Required field";
+      if (isEmptyField(incomeAssets.employerPhone))
         newErrors.employerPhone = "Required field";
-      if (!incomeAssets.jobStartDate) newErrors.jobStartDate = "Required field";
-      if (!incomeAssets.incomeAfterTax)
+      if (isEmptyField(incomeAssets.jobStartDate))
+        newErrors.jobStartDate = "Required field";
+      if (isEmptyField(incomeAssets.incomeAfterTax))
         newErrors.incomeAfterTax = "Required field";
       if (incomeAssets.hasOtherIncome === "Yes") {
-        if (!incomeAssets.otherIncomeSource)
+        if (isEmptyField(incomeAssets.otherIncomeSource))
           newErrors.otherIncomeSource = "Required field";
-        if (!incomeAssets.otherOccupation)
+        if (isEmptyField(incomeAssets.otherOccupation))
           newErrors.otherOccupation = "Required field";
-        if (!incomeAssets.otherEmployerName)
+        if (isEmptyField(incomeAssets.otherEmployerName))
           newErrors.otherEmployerName = "Required field";
-        if (!incomeAssets.otherEmployerPhone)
+        if (isEmptyField(incomeAssets.otherEmployerPhone))
           newErrors.otherEmployerPhone = "Required field";
-        if (!incomeAssets.otherJobStartDate)
+        if (isEmptyField(incomeAssets.otherJobStartDate))
           newErrors.otherJobStartDate = "Required field";
       }
-      if (!incomeAssets.realEstateValue)
+      if (isEmptyField(incomeAssets.realEstateValue))
         newErrors.realEstateValue = "Required field";
-      if (!incomeAssets.superannuation)
+      if (isEmptyField(incomeAssets.superannuation))
         newErrors.superannuation = "Required field";
-      if (!incomeAssets.vehicleValue) newErrors.vehicleValue = "Required field";
-      if (!incomeAssets.homeContentsValue)
+      if (isEmptyField(incomeAssets.vehicleValue))
+        newErrors.vehicleValue = "Required field";
+      if (isEmptyField(incomeAssets.homeContentsValue))
         newErrors.homeContentsValue = "Required field";
     } else if (currentStep === 3) {
-      if (!expenseLiabilities.monthlyRentShare)
+      if (isEmptyField(expenseLiabilities.monthlyRentShare))
         newErrors.monthlyRentShare = "Required field";
-      if (!expenseLiabilities.monthlyLivingExpenses)
+      if (isEmptyField(expenseLiabilities.monthlyLivingExpenses))
         newErrors.monthlyLivingExpenses = "Required field";
-      if (!expenseLiabilities.monthlyUtilityExpenses)
+      if (isEmptyField(expenseLiabilities.monthlyUtilityExpenses))
         newErrors.monthlyUtilityExpenses = "Required field";
       if (expenseLiabilities.hasCreditCard === "Yes") {
-        if (!expenseLiabilities.creditCardProvider)
+        if (isEmptyField(expenseLiabilities.creditCardProvider))
           newErrors.creditCardProvider = "Required field";
-        if (!expenseLiabilities.creditCardLimit)
+        if (isEmptyField(expenseLiabilities.creditCardLimit))
           newErrors.creditCardLimit = "Required field";
-        if (!expenseLiabilities.creditCardOwing)
+        if (isEmptyField(expenseLiabilities.creditCardOwing))
           newErrors.creditCardOwing = "Required field";
       }
       if (expenseLiabilities.hasOtherLoan === "Yes") {
-        if (!expenseLiabilities.otherLoanAmount)
+        if (isEmptyField(expenseLiabilities.otherLoanAmount))
           newErrors.otherLoanAmount = "Required field";
-        if (!expenseLiabilities.otherLoanRepayment)
+        if (isEmptyField(expenseLiabilities.otherLoanRepayment))
           newErrors.otherLoanRepayment = "Required field";
       }
     } else if (currentStep === 4) {
-      if (!needsObjectives.financialExperience)
+      if (isEmptyField(needsObjectives.financialExperience))
         newErrors.financialExperience = "Required field";
       if (
         needsObjectives.anticipateChanges === "Yes" &&
-        !needsObjectives.anticipateChangesComment
+        isEmptyField(needsObjectives.anticipateChangesComment)
       )
         newErrors.anticipateChangesComment = "Required field";
       if (
         needsObjectives.hasEmergencyFund === "Yes" &&
-        !needsObjectives.emergencyFundComment
+        isEmptyField(needsObjectives.emergencyFundComment)
       )
         newErrors.emergencyFundComment = "Required field";
       if (
         needsObjectives.hasRepaymentProblems === "Yes" &&
-        !needsObjectives.repaymentProblemsComment
+        isEmptyField(needsObjectives.repaymentProblemsComment)
       )
         newErrors.repaymentProblemsComment = "Required field";
       if (
         needsObjectives.hasUnsatisfiedJudgments === "Yes" &&
-        !needsObjectives.unsatisfiedJudgmentsComment
+        isEmptyField(needsObjectives.unsatisfiedJudgmentsComment)
       )
         newErrors.unsatisfiedJudgmentsComment = "Required field";
     } else if (currentStep === 5) {
@@ -368,30 +652,42 @@ function CreateScenarioContent() {
     return Object.keys(newErrors).length === 0;
   };
 
+  const applyCustomerSelection = (c) => {
+    if (!c) return;
+    setExistingCustomer(c);
+    setCustomerId(c.publicId || c.id);
+    setCustomerSearchResults([]);
+    setPersonalDetails((prev) => ({
+      ...prev,
+      fullName: c.fullName || prev.fullName,
+      email: c.email || prev.email,
+      phone: c.phone || prev.phone,
+      dob: c.dob ? toDateInput(c.dob) : prev.dob,
+    }));
+  };
+
   const triggerCustomerSearch = (params) => {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(async () => {
       setIsSearchingCustomer(true);
       try {
         const res = await searchScenarioCustomers(params);
-        if (res?.exists && res?.data) {
-          const c = res.data;
-          setExistingCustomer(c);
-          setCustomerId(c.id);
-          setPersonalDetails((prev) => ({
-            ...prev,
-            fullName: c.fullName || prev.fullName,
-            email: c.email || prev.email,
-            phone: c.phone || prev.phone,
-            dob: c.dob ? c.dob.slice(0, 10) : prev.dob,
-          }));
+        if (params.q) {
+          const list = Array.isArray(res?.data) ? res.data : [];
+          setCustomerSearchResults(list);
+        } else if (res?.exists && res?.data) {
+          applyCustomerSelection(res.data);
         } else {
           setExistingCustomer(null);
           setCustomerId(null);
         }
       } catch {
-        setExistingCustomer(null);
-        setCustomerId(null);
+        if (params.q) {
+          setCustomerSearchResults([]);
+        } else {
+          setExistingCustomer(null);
+          setCustomerId(null);
+        }
       } finally {
         setIsSearchingCustomer(false);
       }
@@ -410,32 +706,39 @@ function CreateScenarioContent() {
 
   const handleQuerySearch = (qVal) => {
     const trimmed = qVal.trim();
-    if (trimmed.length < 2) return;
+    if (trimmed.length < 2) {
+      setCustomerSearchResults([]);
+      return;
+    }
     triggerCustomerSearch({ q: trimmed });
   };
 
   const ensureCustomerId = async () => {
     if (customerId) return customerId;
-    if (!personalDetails.email?.trim() || !personalDetails.fullName?.trim()) {
+    if (
+      !personalDetails.email?.trim() ||
+      !personalDetails.fullName?.trim() ||
+      !personalDetails.phone?.trim() ||
+      !personalDetails.dob
+    ) {
       return null;
     }
     const res = await findOrCreateScenarioCustomer({
       fullName: personalDetails.fullName.trim(),
       email: personalDetails.email.trim(),
-      phone: personalDetails.phone?.trim() || "",
-      dob: personalDetails.dob || undefined,
+      phone: personalDetails.phone.trim(),
+      dob: personalDetails.dob,
       countryId: 14,
       countryCode: "+61",
     });
-    const cid = res?.data?.publicId || res?.data?.id || res?.data?.customer?.publicId || res?.data?.customer?.id || null;
+    const cid =
+      res?.data?.publicId ||
+      res?.data?.id ||
+      res?.data?.customer?.publicId ||
+      res?.data?.customer?.id ||
+      null;
     if (cid) setCustomerId(cid);
     return cid;
-  };
-
-  const toNum = (v) => {
-    if (v === "" || v === null || v === undefined) return 0;
-    const n = Number(String(v).replace(/[^0-9.-]/g, ""));
-    return Number.isNaN(n) ? 0 : n;
   };
 
   const buildPersonalDetailsPayload = () => ({
@@ -445,22 +748,32 @@ function CreateScenarioContent() {
     whoIsApplying: personalDetails.applyingAs,
     currentAddress: personalDetails.currentAddress,
     currentAddressStatus: personalDetails.currentAddressStatus,
-    ...(personalDetails.currentAddressStatus === "renting"
-      ? {
-          landlordName: personalDetails.currentLandlord,
-          monthlyRent: toNum(personalDetails.currentRent),
-        }
+    ...(personalDetails.currentAddressStatus === "renting" ||
+    !isEmptyField(personalDetails.currentLandlord)
+      ? { landlordName: personalDetails.currentLandlord }
+      : {}),
+    ...(personalDetails.currentAddressStatus === "renting" ||
+    !isEmptyField(personalDetails.currentRent)
+      ? { monthlyRent: toNum(personalDetails.currentRent) }
       : {}),
     currentAddressStartDate: personalDetails.currentLivingDate,
-    previousAddress: personalDetails.previousAddress,
-    previousAddressStatus: personalDetails.previousAddressStatus,
-    ...(personalDetails.previousAddressStatus === "renting"
-      ? {
-          prevLandlordName: personalDetails.previousLandlord,
-          prevMonthlyRent: toNum(personalDetails.previousRent),
-        }
+    ...(!isEmptyField(personalDetails.previousAddress)
+      ? { previousAddress: personalDetails.previousAddress }
       : {}),
-    prevAddressStartDate: personalDetails.previousLivingDate,
+    ...(!isEmptyField(personalDetails.previousAddressStatus)
+      ? { previousAddressStatus: personalDetails.previousAddressStatus }
+      : {}),
+    ...(personalDetails.previousAddressStatus === "renting" ||
+    !isEmptyField(personalDetails.previousLandlord)
+      ? { prevLandlordName: personalDetails.previousLandlord }
+      : {}),
+    ...(personalDetails.previousAddressStatus === "renting" ||
+    !isEmptyField(personalDetails.previousRent)
+      ? { prevMonthlyRent: toNum(personalDetails.previousRent) }
+      : {}),
+    ...(!isEmptyField(personalDetails.previousLivingDate)
+      ? { prevAddressStartDate: personalDetails.previousLivingDate }
+      : {}),
     maritalStatus: personalDetails.maritalStatus,
     dependentsCount: toNum(personalDetails.dependents),
     accountantName: personalDetails.accountantName,
@@ -526,16 +839,145 @@ function CreateScenarioContent() {
     const judgments = needsObjectives.hasUnsatisfiedJudgments === "Yes";
     return {
       anticipateChanges: anticipate,
-      ...(anticipate ? { anticipateChangesComment: needsObjectives.anticipateChangesComment } : {}),
-      financialExperience: (needsObjectives.financialExperience || "medium").toLowerCase(),
+      ...(anticipate
+        ? { anticipateChangesComment: needsObjectives.anticipateChangesComment }
+        : {}),
+      financialExperience: (
+        needsObjectives.financialExperience || "low"
+      ).toLowerCase(),
       hasEmergencyFund: emergency,
-      ...(emergency ? { emergencyFundComment: needsObjectives.emergencyFundComment } : {}),
+      ...(emergency
+        ? { emergencyFundComment: needsObjectives.emergencyFundComment }
+        : {}),
       hadRepaymentProblems: problems,
-      ...(problems ? { repaymentProblemsComment: needsObjectives.repaymentProblemsComment } : {}),
+      ...(problems
+        ? { repaymentProblemsComment: needsObjectives.repaymentProblemsComment }
+        : {}),
       hasUnsatisfiedJudgments: judgments,
-      ...(judgments ? { unsatisfiedJudgmentsComment: needsObjectives.unsatisfiedJudgmentsComment } : {}),
+      ...(judgments
+        ? {
+            unsatisfiedJudgmentsComment:
+              needsObjectives.unsatisfiedJudgmentsComment,
+          }
+        : {}),
     };
   };
+
+  const buildDraftPayload = async () => {
+    let cid = customerId;
+    if (!cid) {
+      try {
+        cid = await ensureCustomerId();
+      } catch {
+        cid = null;
+      }
+    }
+    const activeLenderId =
+      selectedLender?.publicId || selectedLender?.id || selectedLenderId;
+    return {
+      ...(draftId ? { draftId } : {}),
+      ...(cid ? { customerId: cid } : {}),
+      ...(!cid &&
+      (personalDetails.fullName ||
+        personalDetails.email ||
+        personalDetails.phone ||
+        personalDetails.dob)
+        ? {
+            customer: {
+              fullName: personalDetails.fullName.trim(),
+              email: personalDetails.email.trim(),
+              phone: personalDetails.phone.trim(),
+              dob: personalDetails.dob || undefined,
+            },
+          }
+        : {}),
+      ...(effectiveCategoryId ? { loanCategoryId: effectiveCategoryId } : {}),
+      ...(activeLenderId ? { lenderId: activeLenderId } : {}),
+      currentStep,
+      personalDetails: buildPersonalDetailsPayload(),
+      incomeAndAssets: buildIncomeAssetsPayload(),
+      expensesLiabilities: buildExpensesLiabilitiesPayload(),
+      needsObjectives: buildNeedsObjectivesPayload(),
+    };
+  };
+
+  const hydrateStepFromServer = useCallback(
+    async (stepNumber, activeDraftId) => {
+      if (!activeDraftId) return;
+      try {
+        const res = await getScenarioStep(stepNumber, { draftId: activeDraftId });
+        const stepPayload = res?.data;
+        if (!stepPayload) return;
+
+        if (stepNumber === 1 && stepPayload.data) {
+          const s1 = stepPayload.data;
+          if (s1.loanCategoryId !== undefined && s1.loanCategoryId !== null) {
+            setSelectedCategoryId((prev) =>
+              prev || resolveCategoryOptionValue(s1.loanCategoryId, loanCategories)
+            );
+          }
+          if (s1.customer?.publicId || s1.customer?.id || s1.customerId) {
+            setCustomerId((prev) => prev || s1.customer?.publicId || s1.customer?.id || s1.customerId);
+          }
+          if (s1.customer && (s1.customer.id || s1.customer.publicId)) {
+            setExistingCustomer((prev) => prev || s1.customer);
+          }
+          const mapped = mapPersonalDetailsFromApi(s1, s1.customer);
+          if (mapped) {
+            setPersonalDetails((prev) =>
+              mergeServerIntoState(prev, mapped, INITIAL_PERSONAL_DETAILS)
+            );
+          }
+        } else if (stepNumber === 2 && stepPayload.data) {
+          const mapped = mapIncomeAssetsFromApi(stepPayload.data);
+          if (mapped) {
+            setIncomeAssets((prev) =>
+              mergeServerIntoState(prev, mapped, INITIAL_INCOME_ASSETS)
+            );
+          }
+        } else if (stepNumber === 3 && stepPayload.data) {
+          const mapped = mapExpensesLiabilitiesFromApi(stepPayload.data);
+          if (mapped) {
+            setExpenseLiabilities((prev) =>
+              mergeServerIntoState(prev, mapped, INITIAL_EXPENSE_LIABILITIES)
+            );
+          }
+        } else if (stepNumber === 4 && stepPayload.data) {
+          const mapped = mapNeedsObjectivesFromApi(stepPayload.data);
+          if (mapped) {
+            setNeedsObjectives((prev) =>
+              mergeServerIntoState(prev, mapped, INITIAL_NEEDS_OBJECTIVES)
+            );
+          }
+        } else if (stepNumber === 5 && stepPayload.documents) {
+          const mapped = mapDocumentsFromApi(stepPayload.documents);
+          setDocuments((prev) => {
+            const next = { ...mapped };
+            Object.entries(prev).forEach(([k, v]) => {
+              if (v) next[k] = v;
+            });
+            return next;
+          });
+        } else if (stepNumber === 6 && stepPayload.data) {
+          if (stepPayload.data.lenderId) {
+            setSelectedLenderId((prev) => prev || stepPayload.data.lenderId);
+          }
+          if (stepPayload.data.loanCategoryId) {
+            setSelectedCategoryId((prev) =>
+              prev ||
+              resolveCategoryOptionValue(
+                stepPayload.data.loanCategoryId,
+                loanCategories
+              )
+            );
+          }
+        }
+      } catch {
+        // Keep in-memory state if step fetch fails
+      }
+    },
+    [loanCategories, resolveCategoryOptionValue]
+  );
 
   const handleNext = async () => {
     if (!validateStep()) return;
@@ -543,47 +985,50 @@ function CreateScenarioContent() {
     setIsSubmitting(true);
     try {
       let activeCustomerId = customerId;
+      let nextDraftId = draftId;
+
       if (currentStep === 1) {
         activeCustomerId = await ensureCustomerId();
         const res = await saveScenarioStep(1, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
-          ...(selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}),
+          ...(effectiveCategoryId ? { loanCategoryId: effectiveCategoryId } : {}),
           personalDetails: buildPersonalDetailsPayload(),
         });
-        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
-        }
+        nextDraftId =
+          res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id || draftId;
+        if (nextDraftId) syncDraftId(nextDraftId);
       } else if (currentStep === 2) {
         const res = await saveScenarioStep(2, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
           incomeAndAssets: buildIncomeAssetsPayload(),
         });
-        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
-        }
+        nextDraftId =
+          res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id || draftId;
+        if (nextDraftId) syncDraftId(nextDraftId);
       } else if (currentStep === 3) {
         const res = await saveScenarioStep(3, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
           expensesLiabilities: buildExpensesLiabilitiesPayload(),
         });
-        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
-        }
+        nextDraftId =
+          res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id || draftId;
+        if (nextDraftId) syncDraftId(nextDraftId);
       } else if (currentStep === 4) {
         const res = await saveScenarioStep(4, {
           ...(draftId ? { draftId } : {}),
           ...(activeCustomerId ? { customerId: activeCustomerId } : {}),
           needsObjectives: buildNeedsObjectivesPayload(),
         });
-        if (res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id) {
-          setDraftId(res.data.draftPublicId || res.data.draftId || res.data.id);
-        }
+        nextDraftId =
+          res?.data?.draftPublicId || res?.data?.draftId || res?.data?.id || draftId;
+        if (nextDraftId) syncDraftId(nextDraftId);
       }
 
-      setCurrentStep((prev) => Math.min(6, prev + 1));
+      const targetStep = Math.min(6, currentStep + 1);
+      setCurrentStep(targetStep);
       setErrors({});
     } catch (err) {
       toast.error(err?.message || `Failed to save step ${currentStep}.`);
@@ -593,23 +1038,41 @@ function CreateScenarioContent() {
   };
 
   const handleBack = () => {
-    setCurrentStep((prev) => Math.max(1, prev - 1));
+    const targetStep = Math.max(1, currentStep - 1);
+    setCurrentStep(targetStep);
     setErrors({});
-  };
-
-  const handleSubmit = () => {
-    if (validateStep()) {
-      // wire up to API later
-      console.log({
-        personalDetails,
-        incomeAssets,
-        expenseLiabilities,
-        needsObjectives,
-        documents,
-      });
-      alert("Scenario created successfully!");
+    if (draftId) {
+      hydrateStepFromServer(targetStep, draftId);
     }
   };
+
+  const handleStepClick = (targetStep) => {
+    if (targetStep < currentStep) {
+      setCurrentStep(targetStep);
+      setErrors({});
+      if (draftId) {
+        hydrateStepFromServer(targetStep, draftId);
+      }
+    }
+  };
+
+  const handleLenderSelect = useCallback(
+    ({ lender, product, loanCategoryId }) => {
+      setSelectedLender(lender);
+      setSelectedLenderId(lender?.publicId || lender?.id || null);
+      setSelectedProduct(product);
+      if (
+        loanCategoryId !== undefined &&
+        loanCategoryId !== null &&
+        loanCategoryId !== ""
+      ) {
+        setSelectedCategoryId(
+          resolveCategoryOptionValue(loanCategoryId, loanCategories)
+        );
+      }
+    },
+    [loanCategories, resolveCategoryOptionValue]
+  );
 
   const getNextText = () => {
     if (currentStep === 1) return "Next Income & Assets";
@@ -638,9 +1101,28 @@ function CreateScenarioContent() {
           setCreatedScenario(null);
           setCurrentStep(1);
           setDraftId(null);
+          syncedDraftUrlRef.current = null;
+          setCustomerId(null);
+          setExistingCustomer(null);
+          setCustomerSearchResults([]);
+          setPersonalDetails(INITIAL_PERSONAL_DETAILS);
+          setIncomeAssets(INITIAL_INCOME_ASSETS);
+          setExpenseLiabilities(INITIAL_EXPENSE_LIABILITIES);
+          setNeedsObjectives(INITIAL_NEEDS_OBJECTIVES);
+          setDocuments(INITIAL_DOCUMENTS);
           setSelectedLender(null);
+          setSelectedLenderId(null);
           setSelectedProduct(null);
-          setSelectedCategoryId(null);
+          setSelectedCategoryId(
+            loanCategories.length > 0
+              ? String(loanCategories[0].publicId || loanCategories[0].id)
+              : null
+          );
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("draftId");
+            window.history.replaceState(null, "", url.pathname + url.search);
+          }
         }}
       />
     );
@@ -656,7 +1138,7 @@ function CreateScenarioContent() {
           </label>
           <div className="relative">
             <select
-              value={selectedCategoryId || ""}
+              value={effectiveCategoryId || ""}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
               className="appearance-none w-full bg-[#f8f9fa] border border-gray-200 rounded-xl pl-4 pr-10 py-3 text-sm font-medium text-text-dark outline-none cursor-pointer focus:border-primary"
             >
@@ -664,7 +1146,10 @@ function CreateScenarioContent() {
                 Select Loan Type
               </option>
               {loanCategories.map((cat) => (
-                <option key={cat.publicId || cat.id} value={cat.publicId || cat.id}>
+                <option
+                  key={cat.publicId || cat.id}
+                  value={String(cat.publicId || cat.id)}
+                >
                   {cat.name || cat.title}
                 </option>
               ))}
@@ -682,7 +1167,7 @@ function CreateScenarioContent() {
         </div>
       </div>
 
-      <Steps currentStep={currentStep} />
+      <Steps currentStep={currentStep} onStepClick={handleStepClick} />
 
       {currentStep === 1 && (
         <div className="w-full mt-8">
@@ -691,6 +1176,8 @@ function CreateScenarioContent() {
             errors={errors}
             onChange={setPersonalDetails}
             existingCustomer={existingCustomer}
+            customerSearchResults={customerSearchResults}
+            onSelectCustomer={applyCustomerSelection}
             isSearchingCustomer={isSearchingCustomer}
             onEmailSearch={handleEmailSearch}
             onQuerySearch={handleQuerySearch}
@@ -744,13 +1231,16 @@ function CreateScenarioContent() {
       {currentStep === 6 && (
         <div className="w-full mt-8">
           <LenderSelection
-            selectedLenderId={selectedLender?.id}
-            selectedCategoryId={selectedCategoryId}
-            onSelect={({ lender, product, loanCategoryId }) => {
-              setSelectedLender(lender);
-              setSelectedProduct(product);
-              setSelectedCategoryId(loanCategoryId);
-            }}
+            selectedLenderId={selectedLender?.publicId || selectedLender?.id || selectedLenderId}
+            selectedProductId={
+              selectedProduct?.publicId ||
+              selectedProduct?.loanCategory?.publicId ||
+              selectedProduct?.loanCategoryId ||
+              selectedProduct?.id ||
+              effectiveCategoryId
+            }
+            selectedCategoryId={effectiveCategoryId}
+            onSelect={handleLenderSelect}
           />
         </div>
       )}
@@ -777,23 +1267,14 @@ function CreateScenarioContent() {
             onClick={async () => {
               setIsSavingDraft(true);
               try {
-                const cid = await ensureCustomerId();
-                const res = await saveScenarioDraft({
-                  ...(draftId ? { draftId } : {}),
-                  ...(cid ? { customerId: cid } : {}),
-                  ...(selectedCategoryId ? { loanCategoryId: selectedCategoryId } : {}),
-                  ...(selectedLender?.publicId || selectedLender?.id
-                    ? { lenderId: selectedLender.publicId || selectedLender.id }
-                    : {}),
-                  currentStep,
-                  personalDetails: buildPersonalDetailsPayload(),
-                  incomeAndAssets: buildIncomeAssetsPayload(),
-                  expensesLiabilities: buildExpensesLiabilitiesPayload(),
-                  needsObjectives: buildNeedsObjectivesPayload(),
-                });
-                if (res?.data?.draftPublicId || res?.data?.id || res?.data?.draftId) {
-                  setDraftId(res.data.draftPublicId || res.data.id || res.data.draftId);
-                }
+                const payload = await buildDraftPayload();
+                const res = await saveScenarioDraft(payload);
+                const nextId =
+                  res?.data?.draftPublicId ||
+                  res?.data?.publicId ||
+                  res?.data?.id ||
+                  res?.data?.draftId;
+                if (nextId) syncDraftId(nextId);
                 toast.success("Scenario saved as draft.");
               } catch (err) {
                 toast.error(err?.message || "Failed to save draft.");
@@ -809,10 +1290,15 @@ function CreateScenarioContent() {
           {currentStep < 6 ? (
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={handleNext}
-              className="flex items-center gap-2 bg-[#596df2] text-white font-semibold px-5 py-3 rounded-xl hover:bg-[#4b5cdc] transition-colors cursor-pointer"
+              className="flex items-center gap-2 bg-[#596df2] text-white font-semibold px-5 py-3 rounded-xl hover:bg-[#4b5cdc] transition-colors cursor-pointer disabled:opacity-60"
             >
-              {currentStep === 5 ? "Next Select Lender" : getNextText()}{" "}
+              {isSubmitting
+                ? "Saving..."
+                : currentStep === 5
+                ? "Next Select Lender"
+                : getNextText()}{" "}
               <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
@@ -857,12 +1343,13 @@ function CreateScenarioContent() {
         onSubmit={async () => {
           setIsSubmitting(true);
           try {
-            const activeLenderId = selectedLender?.publicId || selectedLender?.id;
-            if (activeLenderId && selectedCategoryId) {
+            const activeLenderId =
+              selectedLender?.publicId || selectedLender?.id || selectedLenderId;
+            if (activeLenderId && effectiveCategoryId) {
               await saveScenarioStep(6, {
                 ...(draftId ? { draftId } : {}),
                 lenderId: activeLenderId,
-                loanCategoryId: selectedCategoryId,
+                loanCategoryId: effectiveCategoryId,
               });
             }
             const res = await submitScenario({
@@ -895,14 +1382,14 @@ function CreateScenarioContent() {
         onSaveDraft={async () => {
           setIsSavingDraft(true);
           try {
-            await saveScenarioDraft({
-              ...(draftId ? { draftId } : {}),
-              currentStep,
-              personalDetails,
-              incomeAndAssets: incomeAssets,
-              expensesLiabilities: expenseLiabilities,
-              needsObjectives,
-            });
+            const payload = await buildDraftPayload();
+            const res = await saveScenarioDraft(payload);
+            const nextId =
+              res?.data?.draftPublicId ||
+              res?.data?.publicId ||
+              res?.data?.id ||
+              res?.data?.draftId;
+            if (nextId) syncDraftId(nextId);
             toast.success("Draft saved.");
             router.push("/dashboard/scenarios");
           } catch (err) {

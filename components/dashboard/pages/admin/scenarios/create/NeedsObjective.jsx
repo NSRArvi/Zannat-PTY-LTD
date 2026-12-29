@@ -17,6 +17,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
             <FormField label="Does The Customer Anticipate Any Changes That Could Adversely Impact His Ability To Repay This Loan?" required error={errors.anticipateChanges}>
               <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200 w-full md:w-1/3">
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.anticipateChanges === "Yes"
                       ? "bg-[#596df2] text-white"
@@ -27,6 +28,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
                   Yes
                 </button>
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.anticipateChanges === "No"
                       ? "bg-[#596df2] text-white"
@@ -56,6 +58,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
             <FormField label="What is Customer's Level of Financial Experience?" required error={errors.financialExperience}>
               <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200 w-full">
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.financialExperience === "low" || data.financialExperience === "Low"
                       ? "bg-[#596df2] text-white"
@@ -66,6 +69,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
                   Low
                 </button>
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.financialExperience === "medium" || data.financialExperience === "Medium"
                       ? "bg-[#596df2] text-white"
@@ -76,6 +80,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
                   Medium
                 </button>
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.financialExperience === "high" || data.financialExperience === "High"
                       ? "bg-[#596df2] text-white"
@@ -94,6 +99,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
             <FormField label="Does The Customer Has an Emergency Fund, Liquid Asset or Insurance to Assist With Repayment of Debt In The Event Loss of Income?" required error={errors.hasEmergencyFund}>
               <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200 w-full md:w-1/3">
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.hasEmergencyFund === "Yes"
                       ? "bg-[#596df2] text-white"
@@ -104,6 +110,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
                   Yes
                 </button>
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.hasEmergencyFund === "No"
                       ? "bg-[#596df2] text-white"
@@ -133,6 +140,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
             <FormField label="Does The Customer Ever Had Any Problems Meeting His Financial Commitments Including Mobile Phone Payments?" required error={errors.hasRepaymentProblems}>
               <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200 w-full md:w-1/3">
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.hasRepaymentProblems === "Yes"
                       ? "bg-[#596df2] text-white"
@@ -143,6 +151,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
                   Yes
                 </button>
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.hasRepaymentProblems === "No"
                       ? "bg-[#596df2] text-white"
@@ -172,6 +181,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
             <FormField label="Does The Customer Has Unsatisfied Judgments In Any Court Against Him or Any Company of Which He Were A Share Holder / Officer?" required error={errors.hasUnsatisfiedJudgments}>
               <div className="flex bg-white rounded-xl overflow-hidden border border-gray-200 w-full md:w-1/3">
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.hasUnsatisfiedJudgments === "Yes"
                       ? "bg-[#596df2] text-white"
@@ -182,6 +192,7 @@ export default function NeedsObjective({ data, errors = {}, onChange }) {
                   Yes
                 </button>
                 <button
+                  type="button"
                   className={`flex-1 py-3 text-sm font-semibold transition-colors ${
                     data.hasUnsatisfiedJudgments === "No"
                       ? "bg-[#596df2] text-white"
